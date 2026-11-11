@@ -199,6 +199,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       const res = await api.testWebhookVerification();
       setWebhookTestMsg(`✓ ${res.message}`);
       await loadTelemetry();
+      onAccountUpdated();
     } catch (err: any) {
       setWebhookTestMsg(`✕ Test failed: ${err.message}`);
     } finally {
@@ -208,20 +209,47 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   const handleSavePassword = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!newPassword.trim()) return;
     setSavingPassword(true);
     setPasswordMsg(null);
     try {
       const currentPass = getStoredAdminPassword();
       const res = await api.setDashboardPassword(newPassword.trim(), currentPass);
       setStoredAdminPassword(newPassword.trim());
-      setPasswordMsg(`✓ ${res.message}`);
+      setPasswordMsg(`✓ ${res.message}. Your current browser stays unlocked; any new visitor or incognito window will now be prompted for this password.`);
       setNewPassword('');
       await loadTelemetry();
+      onAccountUpdated();
     } catch (err: any) {
       setPasswordMsg(`✕ ${err.message}`);
     } finally {
       setSavingPassword(false);
     }
+  };
+
+  const handleRemovePassword = async () => {
+    if (!confirm('Remove the admin password lock and make this dashboard link public again?')) return;
+    setSavingPassword(true);
+    setPasswordMsg(null);
+    try {
+      const currentPass = getStoredAdminPassword();
+      const res = await api.setDashboardPassword('', currentPass);
+      setStoredAdminPassword('');
+      setPasswordMsg(`✓ ${res.message}`);
+      setNewPassword('');
+      await loadTelemetry();
+      onAccountUpdated();
+    } catch (err: any) {
+      setPasswordMsg(`✕ ${err.message}`);
+    } finally {
+      setSavingPassword(false);
+    }
+  };
+
+  const handleLockSessionNow = () => {
+    setStoredAdminPassword('');
+    onClose();
+    onAccountUpdated();
   };
 
   const allPrereqsDone = prereqPro && prereqPage && prereqApp;
@@ -924,7 +952,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     type="password"
                     placeholder={
                       lockStatus?.password_configured
-                        ? 'Enter new password (or leave blank to remove lock)...'
+                        ? 'Enter a new password to change it...'
                         : 'Set an admin password to lock this dashboard...'
                     }
                     value={newPassword}
@@ -934,13 +962,43 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   />
                   <button
                     type="submit"
-                    disabled={savingPassword}
+                    disabled={savingPassword || !newPassword.trim()}
                     className="btn-primary"
                     style={{ whiteSpace: 'nowrap', padding: '8px 14px', fontSize: '0.76rem' }}
                   >
-                    {savingPassword ? 'Saving...' : lockStatus?.password_configured ? 'Update Password' : 'Lock Dashboard'}
+                    {savingPassword ? 'Saving...' : lockStatus?.password_configured ? 'Update Password' : 'Set Password Lock'}
                   </button>
                 </form>
+
+                {lockStatus?.password_configured && (
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, paddingTop: 4 }}>
+                    <span style={{ fontSize: '0.72rem', color: 'var(--text-tertiary)' }}>
+                      Want to test the lock screen or lock this browser session?
+                    </span>
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <button
+                        type="button"
+                        onClick={handleLockSessionNow}
+                        className="btn-secondary"
+                        style={{ padding: '4px 10px', fontSize: '0.72rem', height: 28 }}
+                      >
+                        <Lock size={12} />
+                        <span>Lock Session Now</span>
+                      </button>
+                      {!lockStatus.env_managed && (
+                        <button
+                          type="button"
+                          onClick={handleRemovePassword}
+                          disabled={savingPassword}
+                          className="btn-danger-ghost"
+                          style={{ border: '1px solid var(--status-danger-border)', padding: '4px 10px', fontSize: '0.72rem', height: 28 }}
+                        >
+                          Remove Lock
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
 
                 {passwordMsg && (
                   <div style={{ fontSize: '0.73rem', color: passwordMsg.startsWith('✓') ? '#34d399' : '#fca5a5' }}>

@@ -188,17 +188,17 @@ export const App: React.FC = () => {
           alignItems: 'center',
           justifyContent: 'center',
           padding: 24,
-          background: 'var(--bg-base)'
+          background: 'var(--bg-canvas)'
         }}
       >
         <div
-          className="surface-card animate-scale-in"
+          className="surface-card animate-fade-in"
           style={{
             maxWidth: 420,
             width: '100%',
             padding: '32px 28px',
             border: '1px solid var(--border-strong)',
-            boxShadow: 'var(--shadow-lg)'
+            boxShadow: 'var(--shadow-modal)'
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
@@ -254,7 +254,7 @@ export const App: React.FC = () => {
               </label>
               <input
                 type="password"
-                className="input-control"
+                className="input-text"
                 placeholder="Enter your dashboard password..."
                 value={unlockPasswordInput}
                 onChange={(e) => setUnlockPasswordInput(e.target.value)}
@@ -264,9 +264,9 @@ export const App: React.FC = () => {
             </div>
             <button
               type="submit"
-              className="btn btn-primary"
+              className="btn-primary"
               disabled={isUnlocking || !unlockPasswordInput.trim()}
-              style={{ width: '100%', justifyContent: 'center', height: 40 }}
+              style={{ width: '100%', justifyContent: 'center', height: 38 }}
             >
               <ShieldCheck size={16} />
               {isUnlocking ? 'Verifying...' : 'Unlock Dashboard'}
