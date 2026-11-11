@@ -44,6 +44,12 @@ def test_create_and_toggle_automation(client):
     media_res = client.get("/api/media")
     media_id = media_res.json()[0]["media_id"]
 
+    # Clean up any pre-existing automation for this media item
+    autos_res = client.get("/api/automations")
+    for a in autos_res.json():
+        if a.get("media_id") == media_id:
+            client.delete(f"/api/automations/{a['id']}")
+
     # 2. Create automation for this Reel
     payload = {
         "name": "Integration Test Reel Flow",

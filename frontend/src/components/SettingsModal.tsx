@@ -58,80 +58,85 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   };
 
   return (
-    <div className="modal-overlay">
+    <div className="modal-overlay" onClick={onClose}>
       <div
-        className="glass-panel animate-fade-in"
-        style={{
-          width: '100%',
-          maxWidth: 640,
-          background: '#0d1322',
-          borderColor: 'rgba(139, 92, 246, 0.4)',
-          overflow: 'hidden'
-        }}
+        className="modal-surface animate-fade-in"
+        style={{ width: '100%', maxWidth: 620 }}
+        onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div
-          style={{
-            padding: '18px 24px',
-            borderBottom: '1px solid var(--border-subtle)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            background: 'rgba(15, 23, 42, 0.6)'
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <div className="modal-header">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
             <div
               style={{
-                width: 36,
-                height: 36,
-                borderRadius: 10,
-                background: 'linear-gradient(135deg, #8b5cf6 0%, #6366f1 100%)',
+                width: 34,
+                height: 34,
+                borderRadius: 8,
+                background: 'var(--brand-subtle)',
+                border: '1px solid var(--brand-border)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center'
               }}
             >
-              <Settings size={18} color="#ffffff" />
+              <Settings size={16} color="#60a5fa" />
             </div>
             <div>
-              <h3 style={{ fontSize: '1.05rem', fontWeight: 700 }}>Meta Integration & Settings</h3>
-              <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                Official Meta Graph API webhooks and token management
+              <h3 style={{ fontSize: '0.98rem', fontWeight: 700 }}>Meta Graph API & Webhook Settings</h3>
+              <p style={{ fontSize: '0.74rem', color: 'var(--text-tertiary)' }}>
+                Manage professional account credentials, webhook endpoints, and token encryption
               </p>
             </div>
           </div>
 
           <button onClick={onClose} className="btn-outline" style={{ padding: 6 }}>
-            <X size={16} />
+            <X size={15} />
           </button>
         </div>
 
         {/* Content */}
-        <div style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 20 }}>
-          {/* Account Status Box */}
+        <div style={{ padding: 22, display: 'flex', flexDirection: 'column', gap: 20 }}>
+          {/* Connected Account Card */}
           <div
             style={{
-              padding: 16,
-              borderRadius: 12,
-              background: 'rgba(255, 255, 255, 0.03)',
+              padding: '14px 16px',
+              borderRadius: 10,
+              background: '#0c0c0f',
               border: '1px solid var(--border-subtle)',
               display: 'flex',
               alignItems: 'center',
-              justifyContent: 'space-between'
+              justifyContent: 'space-between',
+              gap: 12,
+              flexWrap: 'wrap'
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-              <div style={{ width: 42, height: 42, borderRadius: '50%', background: '#1e293b', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <InstagramIcon size={22} color="#ec4899" />
+              <div
+                style={{
+                  width: 40,
+                  height: 40,
+                  borderRadius: 8,
+                  background: 'var(--bg-elevated)',
+                  border: '1px solid var(--border-default)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}
+              >
+                <InstagramIcon size={18} color="var(--text-primary)" />
               </div>
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <strong style={{ fontSize: '0.95rem' }}>@{account?.username || 'Not Connected'}</strong>
-                  <span className="badge badge-active">{account?.connection_status || 'UNKNOWN'}</span>
+                  <strong style={{ fontSize: '0.9rem', color: 'var(--text-primary)' }}>
+                    @{account?.username || 'Not Connected'}
+                  </strong>
+                  <span className="badge badge-active">
+                    <span className="status-dot online" style={{ width: 5, height: 5 }} />
+                    {account?.connection_status || 'CONNECTED'}
+                  </span>
                 </div>
-                <div style={{ fontSize: '0.75rem', color: 'var(--text-dim)', marginTop: 2 }}>
-                  Meta Instagram Professional ID: {account?.instagram_user_id || 'N/A'}
+                <div style={{ fontSize: '0.73rem', color: 'var(--text-tertiary)', fontFamily: 'var(--font-mono)', marginTop: 2 }}>
+                  IG Business ID: {account?.instagram_user_id || 'N/A'}
                 </div>
               </div>
             </div>
@@ -140,100 +145,97 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <button
                 onClick={handleDisconnect}
                 disabled={isDisconnecting}
-                className="btn-outline"
-                style={{ color: '#f43f5e', borderColor: 'rgba(244, 63, 94, 0.3)', padding: '6px 12px', fontSize: '0.78rem' }}
+                className="btn-danger-ghost"
+                style={{ border: '1px solid var(--status-danger-border)' }}
               >
                 <Trash2 size={13} />
-                <span>Disconnect</span>
+                <span>Revoke Connection</span>
               </button>
             )}
           </div>
 
-          {/* Webhook Setup Instructions */}
+          {/* Webhook Configuration */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <Globe size={16} color="#8b5cf6" />
-              <h4 style={{ fontSize: '0.9rem', fontWeight: 700 }}>Meta Developer Webhook Configuration</h4>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+              <Globe size={15} color="#60a5fa" />
+              <h4 style={{ fontSize: '0.86rem', fontWeight: 600 }}>Meta App Webhook Subscription</h4>
             </div>
-            <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-              In your Meta App Dashboard under <strong>Instagram &gt; Webhooks</strong>, subscribe to the <code>comments</code> field using the parameters below:
+            <p style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
+              In your Meta Developer Console under <strong>Instagram &gt; Webhooks</strong>, subscribe to the <code className="mono-chip">comments</code> field with these credentials:
             </p>
 
             {/* Callback URL */}
             <div>
-              <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-dim)' }}>CALLBACK URL</label>
-              <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
+              <label style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-tertiary)', letterSpacing: '0.04em' }}>
+                WEBHOOK CALLBACK URL
+              </label>
+              <div style={{ display: 'flex', gap: 8, marginTop: 5 }}>
                 <input
                   type="text"
                   readOnly
                   value={webhookCallbackUrl}
                   className="input-text"
-                  style={{ fontFamily: 'var(--font-mono)', fontSize: '0.78rem' }}
+                  style={{ fontFamily: 'var(--font-mono)', fontSize: '0.76rem', color: 'var(--text-secondary)' }}
                 />
                 <button
                   onClick={() => copyToClipboard(webhookCallbackUrl, 'url')}
                   className="btn-secondary"
                   style={{ padding: '8px 12px' }}
+                  title="Copy Callback URL"
                 >
-                  {copiedUrl ? <Check size={15} color="#34d399" /> : <Copy size={15} />}
+                  {copiedUrl ? <Check size={14} color="var(--status-success-text)" /> : <Copy size={14} />}
                 </button>
               </div>
             </div>
 
             {/* Verify Token */}
             <div>
-              <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-dim)' }}>VERIFY TOKEN</label>
-              <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
+              <label style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-tertiary)', letterSpacing: '0.04em' }}>
+                HUB VERIFY TOKEN
+              </label>
+              <div style={{ display: 'flex', gap: 8, marginTop: 5 }}>
                 <input
                   type="text"
                   readOnly
                   value={verifyToken}
                   className="input-text"
-                  style={{ fontFamily: 'var(--font-mono)', fontSize: '0.78rem' }}
+                  style={{ fontFamily: 'var(--font-mono)', fontSize: '0.76rem', color: 'var(--text-secondary)' }}
                 />
                 <button
                   onClick={() => copyToClipboard(verifyToken, 'token')}
                   className="btn-secondary"
                   style={{ padding: '8px 12px' }}
+                  title="Copy Verify Token"
                 >
-                  {copiedToken ? <Check size={15} color="#34d399" /> : <Copy size={15} />}
+                  {copiedToken ? <Check size={14} color="var(--status-success-text)" /> : <Copy size={14} />}
                 </button>
               </div>
             </div>
           </div>
 
-          {/* Security & Token Vault Guarantee */}
+          {/* Security Guarantee */}
           <div
             style={{
-              padding: 14,
+              padding: '12px 14px',
               borderRadius: 10,
-              background: 'rgba(16, 185, 129, 0.08)',
-              border: '1px solid rgba(16, 185, 129, 0.25)',
+              background: 'rgba(59, 130, 246, 0.06)',
+              border: '1px solid var(--brand-border)',
               display: 'flex',
-              gap: 12,
-              fontSize: '0.78rem',
-              color: '#d1fae5'
+              gap: 11,
+              fontSize: '0.76rem',
+              color: 'var(--text-secondary)'
             }}
           >
-            <Shield size={20} color="#34d399" style={{ flexShrink: 0 }} />
+            <Shield size={18} color="#60a5fa" style={{ flexShrink: 0, marginTop: 1 }} />
             <div>
-              <strong>Fernet Token Encryption at Rest:</strong> Access tokens are encrypted using symmetric Fernet encryption before persisting to SQLite. Instagram passwords are never requested or stored.
+              <strong style={{ color: 'var(--text-primary)' }}>Encrypted Credential Vault:</strong> OAuth access tokens are encrypted at rest using symmetric Fernet (AES-128-CBC + HMAC) before persisting to storage.
             </div>
           </div>
         </div>
 
         {/* Footer */}
-        <div
-          style={{
-            padding: '14px 24px',
-            borderTop: '1px solid var(--border-subtle)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'flex-end',
-            background: 'rgba(15, 23, 42, 0.8)'
-          }}
-        >
-          <button onClick={onClose} className="btn-primary" style={{ padding: '8px 18px' }}>
+        <div className="modal-footer" style={{ justifyContent: 'flex-end' }}>
+          <button onClick={onClose} className="btn-primary">
             Done
           </button>
         </div>

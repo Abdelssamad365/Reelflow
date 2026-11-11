@@ -1,3 +1,4 @@
+import React from 'react';
 import {
   Video,
   Zap,
@@ -5,7 +6,7 @@ import {
   History,
   Settings,
   RefreshCw,
-  PlayCircle
+  Terminal
 } from 'lucide-react';
 import { InstagramIcon } from './InstagramIcon';
 import { InstagramAccount } from '../types';
@@ -31,41 +32,91 @@ export const Navbar: React.FC<NavbarProps> = ({
 }) => {
   const navItems = [
     { id: 'overview', label: 'Overview', icon: BarChart3 },
-    { id: 'reels', label: 'Reels & Posts', icon: Video },
+    { id: 'reels', label: 'Media Library', icon: Video },
     { id: 'automations', label: 'Automations', icon: Zap },
-    { id: 'activity', label: 'Activity Logs', icon: History },
+    { id: 'activity', label: 'Execution Logs', icon: History },
   ];
 
   return (
-    <header className="sticky top-0 z-50 glass-panel" style={{ borderRadius: 0, borderTop: 0, borderLeft: 0, borderRight: 0, padding: '12px 24px' }}>
-      <div style={{ maxWidth: 1400, margin: '0 auto', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
-        {/* Brand / Logo */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, cursor: 'pointer' }} onClick={() => setActiveTab('overview')}>
-          <div style={{
-            width: 38,
-            height: 38,
-            borderRadius: 10,
-            background: 'linear-gradient(135deg, #ec4899 0%, #8b5cf6 50%, #6366f1 100%)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            boxShadow: '0 4px 12px rgba(236, 72, 153, 0.35)'
-          }}>
-            <Zap size={20} color="#ffffff" />
+    <header
+      style={{
+        position: 'sticky',
+        top: 0,
+        zIndex: 50,
+        background: 'rgba(9, 9, 11, 0.84)',
+        backdropFilter: 'blur(14px)',
+        WebkitBackdropFilter: 'blur(14px)',
+        borderBottom: '1px solid var(--border-subtle)',
+        padding: '10px 24px'
+      }}
+    >
+      <div
+        style={{
+          maxWidth: 1380,
+          margin: '0 auto',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 16,
+          flexWrap: 'wrap'
+        }}
+      >
+        {/* Brand Identity */}
+        <div
+          style={{ display: 'flex', alignItems: 'center', gap: 11, cursor: 'pointer', userSelect: 'none' }}
+          onClick={() => setActiveTab('overview')}
+        >
+          <div
+            style={{
+              width: 34,
+              height: 34,
+              borderRadius: 8,
+              background: 'linear-gradient(180deg, #1e293b 0%, #0f172a 100%)',
+              border: '1px solid rgba(59, 130, 246, 0.35)',
+              boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 2px 6px rgba(0, 0, 0, 0.4)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center'
+            }}
+          >
+            <Zap size={16} color="#60a5fa" fill="#3b82f6" />
           </div>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <span style={{ fontSize: '1.25rem', fontWeight: 800, letterSpacing: '-0.02em', background: 'linear-gradient(to right, #ffffff, #cbd5e1)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+              <span
+                style={{
+                  fontSize: '1.05rem',
+                  fontWeight: 700,
+                  letterSpacing: '-0.025em',
+                  color: 'var(--text-primary)',
+                  fontFamily: 'var(--font-display)'
+                }}
+              >
                 ReelFlow
               </span>
-              <span className="badge badge-active" style={{ fontSize: '0.65rem', padding: '2px 6px' }}>v1.0</span>
+              <span
+                style={{
+                  fontSize: '0.65rem',
+                  fontFamily: 'var(--font-mono)',
+                  fontWeight: 500,
+                  padding: '1px 6px',
+                  borderRadius: 4,
+                  background: 'rgba(255, 255, 255, 0.05)',
+                  color: 'var(--text-secondary)',
+                  border: '1px solid var(--border-subtle)'
+                }}
+              >
+                ENTERPRISE
+              </span>
             </div>
-            <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Per-Reel DM & Comment Engine</div>
+            <div style={{ fontSize: '0.7rem', color: 'var(--text-tertiary)', marginTop: -1 }}>
+              Instagram Comment & DM Engine
+            </div>
           </div>
         </div>
 
-        {/* Navigation Tabs */}
-        <nav style={{ display: 'flex', alignItems: 'center', gap: 6, background: 'rgba(15, 23, 42, 0.6)', padding: 4, borderRadius: 12, border: '1px solid var(--border-subtle)' }}>
+        {/* Center Segmented Navigation */}
+        <nav className="segmented-control" aria-label="Main Navigation">
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
@@ -73,81 +124,74 @@ export const Navbar: React.FC<NavbarProps> = ({
               <button
                 key={item.id}
                 onClick={() => setActiveTab(item.id)}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 8,
-                  padding: '8px 16px',
-                  borderRadius: 8,
-                  fontSize: '0.875rem',
-                  fontWeight: isActive ? 600 : 500,
-                  color: isActive ? '#ffffff' : 'var(--text-muted)',
-                  background: isActive ? 'linear-gradient(135deg, rgba(139, 92, 246, 0.25) 0%, rgba(99, 102, 241, 0.2) 100%)' : 'transparent',
-                  border: isActive ? '1px solid rgba(139, 92, 246, 0.4)' : '1px solid transparent',
-                  cursor: 'pointer',
-                  transition: 'all 0.15s ease'
-                }}
+                className={`segmented-item ${isActive ? 'active' : ''}`}
               >
-                <Icon size={16} color={isActive ? '#a78bfa' : 'currentColor'} />
-                {item.label}
+                <Icon size={14} color={isActive ? '#60a5fa' : 'currentColor'} />
+                <span>{item.label}</span>
               </button>
             );
           })}
         </nav>
 
-        {/* Right Actions & Account Status */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          {/* Test Simulator Trigger */}
-          <button
-            onClick={() => onOpenSimulator()}
-            className="btn-secondary"
-            style={{ padding: '8px 14px', fontSize: '0.8rem', borderColor: 'rgba(139, 92, 246, 0.4)' }}
-            title="Open Local Comment Simulator"
-          >
-            <PlayCircle size={15} color="#a78bfa" />
-            <span>Test Simulator</span>
-          </button>
+        {/* Right Actions & Account Telemetry */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          {/* Connected Account Pill */}
+          {account && (
+            <div
+              onClick={onOpenSettings}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+                padding: '6px 11px',
+                borderRadius: 7,
+                background: 'rgba(255, 255, 255, 0.025)',
+                border: '1px solid var(--border-subtle)',
+                fontSize: '0.78rem',
+                cursor: 'pointer',
+                transition: 'border-color 0.15s ease'
+              }}
+              title="Connected Meta Business Account"
+            >
+              <span className="status-dot online" />
+              <InstagramIcon size={13} color="#a1a1aa" />
+              <span style={{ fontWeight: 500, color: 'var(--text-primary)', fontFamily: 'var(--font-mono)', fontSize: '0.75rem' }}>
+                @{account.username}
+              </span>
+            </div>
+          )}
 
           {/* Sync Button */}
           <button
             onClick={onSyncMedia}
             disabled={isSyncing}
             className="btn-outline"
-            style={{ padding: '8px 12px' }}
-            title="Sync latest Reels from Instagram"
+            style={{ padding: '7px 11px' }}
+            title="Synchronize latest Reels from Meta Graph API"
           >
-            <RefreshCw size={15} className={isSyncing ? 'animate-spin' : ''} />
-            <span>{isSyncing ? 'Syncing...' : 'Sync Reels'}</span>
+            <RefreshCw size={13} className={isSyncing ? 'animate-spin' : ''} />
+            <span>{isSyncing ? 'Syncing...' : 'Sync Media'}</span>
           </button>
 
-          {/* Connected Instagram Account */}
-          {account && (
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-                padding: '6px 12px',
-                borderRadius: 10,
-                background: 'rgba(255, 255, 255, 0.04)',
-                border: '1px solid var(--border-subtle)',
-                fontSize: '0.8rem'
-              }}
-            >
-              <InstagramIcon size={15} color="#ec4899" />
-              <span style={{ fontWeight: 600, color: 'var(--text-main)' }}>@{account.username}</span>
-              <span style={{ width: 7, height: 7, borderRadius: '50%', background: '#10b981' }} />
-            </div>
-          )}
+          {/* Test Simulator Trigger */}
+          <button
+            onClick={() => onOpenSimulator()}
+            className="btn-secondary"
+            style={{ padding: '7px 12px' }}
+            title="Open Offline Event Simulator"
+          >
+            <Terminal size={14} color="#60a5fa" />
+            <span>Simulator</span>
+          </button>
 
           {/* Settings */}
           <button
             onClick={onOpenSettings}
             className="btn-outline"
-            style={{ padding: 8 }}
-            title="Settings & Meta Credentials"
+            style={{ padding: 7 }}
+            title="Meta Graph API & Webhook Settings"
           >
-            <Settings size={17} />
+            <Settings size={15} />
           </button>
         </div>
       </div>

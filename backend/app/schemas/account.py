@@ -28,5 +28,5 @@ class InstagramAccountResponse(InstagramAccountBase):
 class ConnectAccountRequest(BaseModel):
     code: Optional[str] = None
     access_token: Optional[str] = None
-    username: Optional[str] = "demo_creator"
-    instagram_user_id: Optional[str] = "17841400000000001"
+    username: Optional[str] = None
+    instagram_user_id: Optional[str] = None

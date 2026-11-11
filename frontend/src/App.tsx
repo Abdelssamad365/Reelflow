@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { CheckCircle2, X } from 'lucide-react';
 import { Navbar } from './components/Navbar';
 import { Overview } from './components/Overview';
 import { ReelGallery } from './components/ReelGallery';
@@ -38,7 +39,7 @@ export const App: React.FC = () => {
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3000);
+    setTimeout(() => setToastMessage(null), 3500);
   };
 
   const loadData = async () => {
@@ -70,7 +71,7 @@ export const App: React.FC = () => {
     try {
       const synced = await api.syncMedia();
       setMedia(synced);
-      showToast('Reels synchronized successfully!');
+      showToast('Media library synchronized with Meta Graph API.');
       loadData();
     } catch (err: any) {
       showToast(`Sync failed: ${err.message}`);
@@ -95,10 +96,10 @@ export const App: React.FC = () => {
     try {
       if (editingAutomation) {
         await api.updateAutomation(editingAutomation.id, data);
-        showToast('Automation updated successfully!');
+        showToast('Automation rule updated.');
       } else {
         await api.createAutomation(data);
-        showToast('Automation rule activated for Reel!');
+        showToast('Automation rule deployed and active.');
       }
       setBuilderOpen(false);
       setEditingAutomation(null);
@@ -112,7 +113,7 @@ export const App: React.FC = () => {
   const handleToggleAutomation = async (id: string) => {
     try {
       const updated = await api.toggleAutomation(id);
-      showToast(`Automation ${updated.status.toLowerCase()}!`);
+      showToast(`Rule status changed to ${updated.status}.`);
       loadData();
     } catch (err: any) {
       showToast(`Toggle failed: ${err.message}`);
@@ -120,10 +121,10 @@ export const App: React.FC = () => {
   };
 
   const handleDeleteAutomation = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this automation?')) return;
+    if (!confirm('Are you sure you want to delete this automation rule?')) return;
     try {
       await api.deleteAutomation(id);
-      showToast('Automation deleted!');
+      showToast('Automation rule deleted.');
       loadData();
     } catch (err: any) {
       showToast(`Delete failed: ${err.message}`);
@@ -137,28 +138,47 @@ export const App: React.FC = () => {
 
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
-      {/* Toast Notification */}
+      {/* Executive Floating Toast Notification */}
       {toastMessage && (
         <div
-          className="glass-panel-glow"
+          className="animate-fade-in"
           style={{
             position: 'fixed',
-            top: 20,
-            right: 20,
+            bottom: 24,
+            right: 24,
             zIndex: 9999,
-            padding: '12px 20px',
-            borderRadius: 12,
-            background: 'rgba(17, 24, 39, 0.95)',
-            color: '#34d399',
-            fontSize: '0.875rem',
-            fontWeight: 600
+            padding: '11px 16px',
+            borderRadius: 10,
+            background: '#18181c',
+            border: '1px solid var(--border-strong)',
+            boxShadow: 'var(--shadow-md)',
+            color: 'var(--text-primary)',
+            fontSize: '0.8125rem',
+            fontWeight: 500,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 10
           }}
         >
-          {toastMessage}
+          <CheckCircle2 size={16} color="var(--status-success-text)" />
+          <span>{toastMessage}</span>
+          <button
+            onClick={() => setToastMessage(null)}
+            style={{
+              background: 'transparent',
+              border: 'none',
+              color: 'var(--text-tertiary)',
+              cursor: 'pointer',
+              display: 'flex',
+              marginLeft: 4
+            }}
+          >
+            <X size={14} />
+          </button>
         </div>
       )}
 
-      {/* Navigation */}
+      {/* Top Navigation Bar */}
       <Navbar
         activeTab={activeTab}
         setActiveTab={setActiveTab}
@@ -169,8 +189,8 @@ export const App: React.FC = () => {
         onOpenSettings={() => setSettingsOpen(true)}
       />
 
-      {/* Main Content Area */}
-      <main style={{ maxWidth: 1400, width: '100%', margin: '0 auto', padding: '28px 24px', flex: 1 }}>
+      {/* Main Workspace Area */}
+      <main style={{ maxWidth: 1380, width: '100%', margin: '0 auto', padding: '28px 24px 48px', flex: 1 }}>
         {activeTab === 'overview' && (
           <Overview
             metrics={metrics}

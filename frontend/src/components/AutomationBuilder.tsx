@@ -10,7 +10,7 @@ import {
   ChevronRight,
   ChevronLeft,
   Info,
-  Sparkles
+  Sliders
 } from 'lucide-react';
 import { InstagramIcon } from './InstagramIcon';
 import { Automation, MediaItem, Resource } from '../types';
@@ -33,7 +33,9 @@ export const AutomationBuilder: React.FC<AutomationBuilderProps> = ({
   const [step, setStep] = useState(1);
 
   // Form State
-  const [name, setName] = useState(initialData?.name || (targetMedia ? `Rule for Reel #${targetMedia.media_id.slice(-6)}` : 'New Reel Campaign'));
+  const [name, setName] = useState(
+    initialData?.name || (targetMedia ? `Rule for Reel #${targetMedia.media_id.slice(-6)}` : 'New Reel Campaign')
+  );
   const [mediaId, setMediaId] = useState(initialData?.media_id || targetMedia?.media_id || '');
   const [triggerType, setTriggerType] = useState<any>(initialData?.trigger_type || 'CONTAINS_ANY');
   const [rawKeywords, setRawKeywords] = useState((initialData?.keywords || ['PLAYBOOK', 'GUIDE']).join(', '));
@@ -51,47 +53,57 @@ export const AutomationBuilder: React.FC<AutomationBuilderProps> = ({
   const [dmMessageText, setDmMessageText] = useState(
     initialData?.dm_message_text || 'Hey @{{commenter_name}}! Thanks for your comment. Here is your requested resource:'
   );
-  const [quickReplies, setQuickReplies] = useState((initialData?.dm_quick_replies || ['Get Playbook', 'Learn More']).join(', '));
+  const [quickReplies, setQuickReplies] = useState(
+    (initialData?.dm_quick_replies || ['Get Playbook', 'Learn More']).join(', ')
+  );
 
   // Follower Gate Policy
-  const [followerPolicy, setFollowerPolicy] = useState<any>(initialData?.follower_gate_policy || 'SELF_ATTESTATION');
+  const [followerPolicy, setFollowerPolicy] = useState<any>(
+    initialData?.follower_gate_policy || 'SELF_ATTESTATION'
+  );
   const [followerPrompt, setFollowerPrompt] = useState(
-    initialData?.follower_prompt_text || 'Follow @ouraccount to support us, then tap below to claim your resource! ✨'
+    initialData?.follower_prompt_text || 'Follow @ouraccount to support us, then tap below to claim your resource!'
   );
 
   // Resources State
-  const [resourceName, setResourceName] = useState(initialData?.resources?.[0]?.name || 'Creator Growth Playbook PDF');
-  const [destinationUrl, setDestinationUrl] = useState(initialData?.resources?.[0]?.destination_url || 'https://example.com/playbook.pdf');
-  const [campaignTag, setCampaignTag] = useState(initialData?.resources?.[0]?.campaign_tag || 'reel_promo');
+  const [resourceName, setResourceName] = useState(
+    initialData?.resources?.[0]?.name || 'Creator Growth Playbook PDF'
+  );
+  const [destinationUrl, setDestinationUrl] = useState(
+    initialData?.resources?.[0]?.destination_url || 'https://example.com/playbook.pdf'
+  );
+  const [campaignTag, setCampaignTag] = useState(
+    initialData?.resources?.[0]?.campaign_tag || 'reel_promo'
+  );
 
-  const selectedMedia = allMedia.find((m) => m.media_id === mediaId) || targetMedia;
+  const parsedKeywordList = rawKeywords
+    .split(',')
+    .map((k) => k.trim())
+    .filter(Boolean);
 
   const handleSave = () => {
-    const parsedKeywords = rawKeywords
-      .split(',')
-      .map((k) => k.trim())
-      .filter(Boolean);
-
     const parsedQuickReplies = quickReplies
       .split(',')
       .map((q) => q.trim())
       .filter(Boolean);
 
-    const resources: Resource[] = destinationUrl ? [
-      {
-        name: resourceName || 'Resource Link',
-        destination_url: destinationUrl,
-        campaign_tag: campaignTag || undefined,
-        enabled: true
-      }
-    ] : [];
+    const resources: Resource[] = destinationUrl
+      ? [
+          {
+            name: resourceName || 'Resource Link',
+            destination_url: destinationUrl,
+            campaign_tag: campaignTag || undefined,
+            enabled: true
+          }
+        ]
+      : [];
 
     const payload: Partial<Automation> = {
       name,
       media_id: mediaId || undefined,
       status: 'ACTIVE',
       trigger_type: triggerType,
-      keywords: parsedKeywords,
+      keywords: parsedKeywordList,
       exclude_own_comments: excludeOwnComments,
       exclude_duplicate_commenters: excludeDuplicates,
       public_reply_enabled: publicReplyEnabled,
@@ -108,207 +120,273 @@ export const AutomationBuilder: React.FC<AutomationBuilderProps> = ({
   };
 
   const steps = [
-    { num: 1, title: 'Trigger & Reel', icon: Zap },
+    { num: 1, title: 'Trigger & Scope', icon: Zap },
     { num: 2, title: 'Public Reply', icon: MessageSquare },
-    { num: 3, title: 'Private DM', icon: Send },
+    { num: 3, title: 'Direct Message', icon: Send },
     { num: 4, title: 'Follower Gate', icon: ShieldCheck },
-    { num: 5, title: 'Resource & Link', icon: Link2 },
+    { num: 5, title: 'Asset Delivery', icon: Link2 },
   ];
 
   return (
-    <div className="modal-overlay">
+    <div className="modal-overlay" onClick={onClose}>
       <div
-        className="glass-panel animate-fade-in"
+        className="modal-surface animate-fade-in"
         style={{
           width: '100%',
-          maxWidth: 980,
-          height: '85vh',
-          maxHeight: '85vh',
-          display: 'flex',
-          flexDirection: 'column',
-          background: '#0d1322',
-          borderColor: 'rgba(139, 92, 246, 0.4)',
-          overflow: 'hidden'
+          maxWidth: 1020,
+          height: '84vh',
+          maxHeight: 760
         }}
+        onClick={(e) => e.stopPropagation()}
       >
-        {/* Header */}
-        <div
-          style={{
-            padding: '18px 24px',
-            borderBottom: '1px solid var(--border-subtle)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            background: 'rgba(15, 23, 42, 0.6)'
-          }}
-        >
+        {/* Modal Header */}
+        <div className="modal-header">
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <div
               style={{
-                width: 36,
-                height: 36,
-                borderRadius: 10,
-                background: 'linear-gradient(135deg, #8b5cf6 0%, #ec4899 100%)',
+                width: 34,
+                height: 34,
+                borderRadius: 8,
+                background: 'var(--brand-subtle)',
+                border: '1px solid var(--brand-border)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center'
               }}
             >
-              <Sparkles size={18} color="#ffffff" />
+              <Sliders size={16} color="#60a5fa" />
             </div>
             <div>
-              <h3 style={{ fontSize: '1.1rem', fontWeight: 700 }}>
-                {initialData ? 'Edit Automation Rule' : 'Create Reel Automation'}
+              <h3 style={{ fontSize: '0.98rem', fontWeight: 700 }}>
+                {initialData ? 'Configure Automation Rule' : 'Create Automation Pipeline'}
               </h3>
-              <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                Step-by-step guided flow builder with live Instagram preview
+              <p style={{ fontSize: '0.74rem', color: 'var(--text-tertiary)' }}>
+                Define per-Reel keyword matchers, compliant follower verification, and DM delivery
               </p>
             </div>
           </div>
 
           <button onClick={onClose} className="btn-outline" style={{ padding: 6 }}>
-            <X size={18} />
+            <X size={16} />
           </button>
         </div>
 
-        {/* Step Progress Indicators */}
-        <div style={{ display: 'flex', borderBottom: '1px solid var(--border-subtle)', background: 'rgba(0, 0, 0, 0.2)' }}>
+        {/* Step Navigation Bar */}
+        <div
+          style={{
+            display: 'flex',
+            borderBottom: '1px solid var(--border-subtle)',
+            background: '#0c0c0f',
+            overflowX: 'auto'
+          }}
+        >
           {steps.map((s) => {
-            const Icon = s.icon;
             const isCurrent = step === s.num;
             const isDone = step > s.num;
             return (
-              <div
+              <button
                 key={s.num}
+                type="button"
                 onClick={() => setStep(s.num)}
                 style={{
                   flex: 1,
-                  padding: '12px 10px',
+                  minWidth: 145,
+                  padding: '12px 14px',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   gap: 8,
-                  fontSize: '0.8rem',
-                  fontWeight: isCurrent ? 700 : 500,
-                  color: isCurrent ? '#a78bfa' : isDone ? '#34d399' : 'var(--text-dim)',
-                  borderBottom: isCurrent ? '2px solid #8b5cf6' : '2px solid transparent',
-                  background: isCurrent ? 'rgba(139, 92, 246, 0.08)' : 'transparent',
+                  fontSize: '0.78rem',
+                  fontWeight: isCurrent ? 600 : 500,
+                  color: isCurrent
+                    ? 'var(--text-primary)'
+                    : isDone
+                    ? 'var(--status-success-text)'
+                    : 'var(--text-tertiary)',
+                  border: 'none',
+                  borderBottom: isCurrent ? '2px solid var(--brand-primary)' : '2px solid transparent',
+                  background: isCurrent ? 'rgba(59, 130, 246, 0.06)' : 'transparent',
                   cursor: 'pointer',
                   transition: 'all 0.15s ease'
                 }}
               >
-                <div
+                <span
                   style={{
-                    width: 20,
-                    height: 20,
+                    width: 18,
+                    height: 18,
                     borderRadius: '50%',
-                    background: isCurrent ? '#8b5cf6' : isDone ? '#10b981' : 'rgba(255, 255, 255, 0.1)',
-                    color: '#ffffff',
-                    fontSize: '0.7rem',
+                    background: isCurrent
+                      ? 'var(--brand-strong)'
+                      : isDone
+                      ? 'var(--status-success)'
+                      : 'rgba(255, 255, 255, 0.07)',
+                    color: isCurrent || isDone ? '#ffffff' : 'var(--text-tertiary)',
+                    fontSize: '0.68rem',
+                    fontWeight: 600,
                     display: 'flex',
                     alignItems: 'center',
-                    justifyContent: 'center'
+                    justifyContent: 'center',
+                    fontFamily: 'var(--font-mono)'
                   }}
                 >
-                  {isDone ? <Check size={12} /> : s.num}
-                </div>
+                  {isDone ? <Check size={11} /> : s.num}
+                </span>
                 <span>{s.title}</span>
-              </div>
+              </button>
             );
           })}
         </div>
 
-        {/* Body (Form + Live Visual Preview) */}
-        <div style={{ display: 'flex', flex: 1, minHeight: 0, overflow: 'hidden' }}>
-          {/* Left: Configuration Steps */}
-          <div style={{ flex: 1.2, padding: 24, display: 'flex', flexDirection: 'column', gap: 20, borderRight: '1px solid var(--border-subtle)', overflowY: 'auto' }}>
+        {/* Split Body: Left Configuration + Right Smartphone Preview */}
+        <div className="builder-split-pane" style={{ display: 'flex', flex: 1, minHeight: 0, overflow: 'hidden' }}>
+          {/* Left Pane: Form Controls */}
+          <div
+            style={{
+              flex: 1.25,
+              padding: '24px 26px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 18,
+              borderRight: '1px solid var(--border-subtle)',
+              overflowY: 'auto'
+            }}
+          >
             {/* STEP 1: TRIGGER & REEL */}
             {step === 1 && (
               <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
                 <div>
-                  <label style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-muted)' }}>Campaign Name</label>
+                  <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                    Rule Identifier
+                  </label>
                   <input
                     type="text"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     className="input-text"
                     style={{ marginTop: 6 }}
-                    placeholder="e.g. Masterclass PDF Delivery"
+                    placeholder="e.g. Q4 Growth Playbook Delivery"
                   />
                 </div>
 
-                <div>
-                  <label style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-muted)' }}>Target Reel</label>
-                  <select
-                    value={mediaId}
-                    onChange={(e) => setMediaId(e.target.value)}
-                    className="input-select"
-                    style={{ marginTop: 6 }}
-                  >
-                    <option value="">-- Apply to All Media (Account Default) --</option>
-                    {allMedia.map((m) => (
-                      <option key={m.media_id} value={m.media_id}>
-                        {m.caption ? m.caption.slice(0, 50) + '...' : `Media #${m.media_id.slice(-6)}`}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                  <div>
+                    <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                      Target Media Scope
+                    </label>
+                    <select
+                      value={mediaId}
+                      onChange={(e) => setMediaId(e.target.value)}
+                      className="input-select"
+                      style={{ marginTop: 6 }}
+                    >
+                      <option value="">Global Account Default (All Media)</option>
+                      {allMedia.map((m) => (
+                        <option key={m.media_id} value={m.media_id}>
+                          {m.caption ? m.caption.slice(0, 42) + '...' : `Media #${m.media_id.slice(-6)}`}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
 
-                <div>
-                  <label style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-muted)' }}>Trigger Condition</label>
-                  <select
-                    value={triggerType}
-                    onChange={(e) => setTriggerType(e.target.value)}
-                    className="input-select"
-                    style={{ marginTop: 6 }}
-                  >
-                    <option value="CONTAINS_ANY">Comment contains ANY keyword</option>
-                    <option value="EXACT_KEYWORD">Comment is EXACT keyword match</option>
-                    <option value="CONTAINS_ALL">Comment contains ALL keywords</option>
-                    <option value="ANY_COMMENT">Trigger on ANY new comment</option>
-                    <option value="REGEX">Regular Expression match</option>
-                  </select>
+                  <div>
+                    <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                      Matching Logic
+                    </label>
+                    <select
+                      value={triggerType}
+                      onChange={(e) => setTriggerType(e.target.value)}
+                      className="input-select"
+                      style={{ marginTop: 6 }}
+                    >
+                      <option value="CONTAINS_ANY">Contains ANY keyword</option>
+                      <option value="EXACT_KEYWORD">EXACT keyword match</option>
+                      <option value="CONTAINS_ALL">Contains ALL keywords</option>
+                      <option value="ANY_COMMENT">Match ANY incoming comment</option>
+                      <option value="REGEX">Regular Expression (Regex)</option>
+                    </select>
+                  </div>
                 </div>
 
                 {triggerType !== 'ANY_COMMENT' && (
                   <div>
-                    <label style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-muted)' }}>
-                      Trigger Keywords (comma separated)
+                    <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                      Trigger Keywords (comma-separated)
                     </label>
                     <input
                       type="text"
                       value={rawKeywords}
                       onChange={(e) => setRawKeywords(e.target.value)}
                       className="input-text"
-                      style={{ marginTop: 6 }}
-                      placeholder="e.g. PLAYBOOK, GUIDE, LINK, SEND"
+                      style={{ marginTop: 6, fontFamily: 'var(--font-mono)', fontSize: '0.8rem' }}
+                      placeholder="PLAYBOOK, GUIDE, LINK"
                     />
-                    <span style={{ fontSize: '0.72rem', color: 'var(--text-dim)', marginTop: 4, display: 'block' }}>
-                      Keywords are normalized and matched case-insensitively.
-                    </span>
+                    {parsedKeywordList.length > 0 && (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
+                        <span style={{ fontSize: '0.7rem', color: 'var(--text-tertiary)' }}>Active tokens:</span>
+                        {parsedKeywordList.map((kw, i) => (
+                          <span key={i} className="mono-chip">
+                            {kw}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 )}
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 8 }}>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer', fontSize: '0.85rem' }}>
-                    <input
-                      type="checkbox"
-                      checked={excludeOwnComments}
-                      onChange={(e) => setExcludeOwnComments(e.target.checked)}
-                      style={{ width: 16, height: 16 }}
-                    />
-                    <span>Ignore comments made by the account itself (prevent recursive loops)</span>
-                  </label>
+                {/* Safety Guardrail Switches */}
+                <div
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 12,
+                    marginTop: 4,
+                    padding: 14,
+                    borderRadius: 10,
+                    background: '#0c0c0f',
+                    border: '1px solid var(--border-subtle)'
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+                    <div>
+                      <div style={{ fontSize: '0.82rem', fontWeight: 500, color: 'var(--text-primary)' }}>
+                        Ignore Self-Comments
+                      </div>
+                      <div style={{ fontSize: '0.72rem', color: 'var(--text-tertiary)' }}>
+                        Prevent recursive loops from comments authored by your own account
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={excludeOwnComments}
+                      onClick={() => setExcludeOwnComments(!excludeOwnComments)}
+                      className={`toggle-switch ${excludeOwnComments ? 'checked' : ''}`}
+                    >
+                      <span className="toggle-thumb" />
+                    </button>
+                  </div>
 
-                  <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer', fontSize: '0.85rem' }}>
-                    <input
-                      type="checkbox"
-                      checked={excludeDuplicates}
-                      onChange={(e) => setExcludeDuplicates(e.target.checked)}
-                      style={{ width: 16, height: 16 }}
-                    />
-                    <span>Ignore duplicate commenters who already triggered this flow</span>
-                  </label>
+                  <div style={{ height: 1, background: 'var(--border-subtle)' }} />
+
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+                    <div>
+                      <div style={{ fontSize: '0.82rem', fontWeight: 500, color: 'var(--text-primary)' }}>
+                        Deduplicate Commenters
+                      </div>
+                      <div style={{ fontSize: '0.72rem', color: 'var(--text-tertiary)' }}>
+                        Only execute this pipeline once per unique Instagram user on this Reel
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={excludeDuplicates}
+                      onClick={() => setExcludeDuplicates(!excludeDuplicates)}
+                      className={`toggle-switch ${excludeDuplicates ? 'checked' : ''}`}
+                    >
+                      <span className="toggle-thumb" />
+                    </button>
+                  </div>
                 </div>
               </div>
             )}
@@ -316,35 +394,58 @@ export const AutomationBuilder: React.FC<AutomationBuilderProps> = ({
             {/* STEP 2: PUBLIC REPLY */}
             {step === 2 && (
               <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <div
+                  style={{
+                    padding: 14,
+                    borderRadius: 10,
+                    background: '#0c0c0f',
+                    border: '1px solid var(--border-subtle)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between'
+                  }}
+                >
                   <div>
-                    <h4 style={{ fontSize: '0.95rem', fontWeight: 700 }}>Public Comment Reply</h4>
-                    <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                      Automatically reply publicly to the commenter under the Reel
+                    <h4 style={{ fontSize: '0.88rem', fontWeight: 600 }}>Automated Public Thread Reply</h4>
+                    <p style={{ fontSize: '0.74rem', color: 'var(--text-tertiary)', marginTop: 2 }}>
+                      Post a public response directly beneath the user's Reel comment
                     </p>
                   </div>
-                  <input
-                    type="checkbox"
-                    checked={publicReplyEnabled}
-                    onChange={(e) => setPublicReplyEnabled(e.target.checked)}
-                    style={{ width: 20, height: 20, cursor: 'pointer' }}
-                  />
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={publicReplyEnabled}
+                    onClick={() => setPublicReplyEnabled(!publicReplyEnabled)}
+                    className={`toggle-switch ${publicReplyEnabled ? 'checked' : ''}`}
+                  >
+                    <span className="toggle-thumb" />
+                  </button>
                 </div>
 
                 {publicReplyEnabled && (
                   <div>
-                    <label style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-muted)' }}>
-                      Reply Message Template
-                    </label>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                      <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                        Public Comment Template
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => setPublicReplyText((prev) => `${prev} @{{commenter_name}}`)}
+                        className="mono-chip"
+                        style={{ cursor: 'pointer', fontSize: '0.68rem' }}
+                      >
+                        + &#123;&#123;commenter_name&#125;&#125;
+                      </button>
+                    </div>
                     <textarea
                       value={publicReplyText}
                       onChange={(e) => setPublicReplyText(e.target.value)}
                       className="input-textarea"
-                      style={{ marginTop: 6, minHeight: 90 }}
-                      placeholder="e.g. Thanks @{{commenter_name}}! Check your direct messages for the link. 📥"
+                      style={{ marginTop: 8, minHeight: 96 }}
+                      placeholder="Thanks @{{commenter_name}}! Check your direct messages for the link."
                     />
-                    <span style={{ fontSize: '0.72rem', color: 'var(--text-dim)', marginTop: 4, display: 'block' }}>
-                      Tip: Use <code>&#123;&#123;commenter_name&#125;&#125;</code> to dynamically mention the commenter.
+                    <span style={{ fontSize: '0.72rem', color: 'var(--text-tertiary)', marginTop: 6, display: 'block' }}>
+                      Dynamic variables are automatically interpolated before calling the Meta Graph API.
                     </span>
                   </div>
                 )}
@@ -354,39 +455,62 @@ export const AutomationBuilder: React.FC<AutomationBuilderProps> = ({
             {/* STEP 3: PRIVATE DM */}
             {step === 3 && (
               <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <div
+                  style={{
+                    padding: 14,
+                    borderRadius: 10,
+                    background: '#0c0c0f',
+                    border: '1px solid var(--border-subtle)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between'
+                  }}
+                >
                   <div>
-                    <h4 style={{ fontSize: '0.95rem', fontWeight: 700 }}>Instagram Direct Message (DM)</h4>
-                    <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                      Sends a private reply into the commenter's direct inbox
+                    <h4 style={{ fontSize: '0.88rem', fontWeight: 600 }}>Instagram Direct Message Dispatch</h4>
+                    <p style={{ fontSize: '0.74rem', color: 'var(--text-tertiary)', marginTop: 2 }}>
+                      Initiate a private reply thread in the commenter's Instagram inbox
                     </p>
                   </div>
-                  <input
-                    type="checkbox"
-                    checked={dmFlowEnabled}
-                    onChange={(e) => setDmFlowEnabled(e.target.checked)}
-                    style={{ width: 20, height: 20, cursor: 'pointer' }}
-                  />
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={dmFlowEnabled}
+                    onClick={() => setDmFlowEnabled(!dmFlowEnabled)}
+                    className={`toggle-switch ${dmFlowEnabled ? 'checked' : ''}`}
+                  >
+                    <span className="toggle-thumb" />
+                  </button>
                 </div>
 
                 {dmFlowEnabled && (
                   <>
                     <div>
-                      <label style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-muted)' }}>
-                        Message Intro Text
-                      </label>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                        <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                          Primary DM Body Copy
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => setDmMessageText((prev) => `${prev} @{{commenter_name}}`)}
+                          className="mono-chip"
+                          style={{ cursor: 'pointer', fontSize: '0.68rem' }}
+                        >
+                          + &#123;&#123;commenter_name&#125;&#125;
+                        </button>
+                      </div>
                       <textarea
                         value={dmMessageText}
                         onChange={(e) => setDmMessageText(e.target.value)}
                         className="input-textarea"
-                        style={{ marginTop: 6, minHeight: 90 }}
+                        style={{ marginTop: 8, minHeight: 90 }}
                         placeholder="Hey @{{commenter_name}}! Thanks for your interest. Here is your link:"
                       />
                     </div>
 
                     <div>
-                      <label style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-muted)' }}>
-                        Interactive Quick-Reply Buttons (comma separated)
+                      <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                        Interactive Quick-Reply Payloads (comma-separated)
                       </label>
                       <input
                         type="text"
@@ -394,10 +518,10 @@ export const AutomationBuilder: React.FC<AutomationBuilderProps> = ({
                         onChange={(e) => setQuickReplies(e.target.value)}
                         className="input-text"
                         style={{ marginTop: 6 }}
-                        placeholder="e.g. Get Playbook, Learn More, Visit Website"
+                        placeholder="Get Playbook, Learn More, Visit Website"
                       />
-                      <span style={{ fontSize: '0.72rem', color: 'var(--text-dim)', marginTop: 4, display: 'block' }}>
-                        Tappable buttons presented directly in the Instagram DM thread.
+                      <span style={{ fontSize: '0.72rem', color: 'var(--text-tertiary)', marginTop: 4, display: 'block' }}>
+                        Renders native tappable quick-reply chips inside the recipient's Instagram Direct thread.
                       </span>
                     </div>
                   </>
@@ -407,87 +531,102 @@ export const AutomationBuilder: React.FC<AutomationBuilderProps> = ({
 
             {/* STEP 4: FOLLOWER GATE */}
             {step === 4 && (
-              <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+              <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
                 <div>
-                  <h4 style={{ fontSize: '0.95rem', fontWeight: 700 }}>Follower Eligibility Policy</h4>
-                  <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                    Choose how the system handles follower verification
+                  <h4 style={{ fontSize: '0.9rem', fontWeight: 600 }}>Follower Verification Policy</h4>
+                  <p style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)', marginTop: 2 }}>
+                    Configure how follower status is verified before unlocking the destination resource
                   </p>
                 </div>
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                   {[
                     {
                       id: 'SELF_ATTESTATION',
                       title: 'User Self-Attestation (Recommended)',
-                      desc: "Requests user to follow and present an 'I have followed' confirmation button before delivering."
+                      desc: "Prompts the commenter to follow your account and tap an 'I have followed' confirmation action."
                     },
                     {
                       id: 'SKIP',
-                      title: 'Skip Follower Gate',
-                      desc: 'Deliver resource link immediately without requiring follower verification.'
+                      title: 'Immediate Delivery (No Gate)',
+                      desc: 'Delivers the destination resource URL immediately on initial comment trigger.'
                     },
                     {
                       id: 'VERIFIED_WHEN_SUPPORTED',
-                      title: 'Verified Status Required (When Supported)',
-                      desc: 'Falls back gracefully if Meta API does not provide public follower verification for this user.'
+                      title: 'Graph API Scoped Check (With Fallback)',
+                      desc: 'Queries follower relationship when supported by Meta permissions; falls back to attestation.'
                     },
-                  ].map((p) => (
-                    <div
-                      key={p.id}
-                      onClick={() => setFollowerPolicy(p.id)}
-                      style={{
-                        padding: 14,
-                        borderRadius: 12,
-                        background: followerPolicy === p.id ? 'rgba(139, 92, 246, 0.15)' : 'rgba(255, 255, 255, 0.03)',
-                        border: followerPolicy === p.id ? '1px solid #8b5cf6' : '1px solid var(--border-subtle)',
-                        cursor: 'pointer',
-                        transition: 'all 0.15s ease'
-                      }}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                        <input
-                          type="radio"
-                          name="policy"
-                          checked={followerPolicy === p.id}
-                          onChange={() => setFollowerPolicy(p.id)}
+                  ].map((p) => {
+                    const selected = followerPolicy === p.id;
+                    return (
+                      <div
+                        key={p.id}
+                        onClick={() => setFollowerPolicy(p.id)}
+                        style={{
+                          padding: '12px 14px',
+                          borderRadius: 10,
+                          background: selected ? 'var(--brand-subtle)' : '#0c0c0f',
+                          border: selected ? '1px solid var(--brand-border)' : '1px solid var(--border-subtle)',
+                          cursor: 'pointer',
+                          transition: 'all 0.15s ease',
+                          display: 'flex',
+                          alignItems: 'flex-start',
+                          gap: 12
+                        }}
+                      >
+                        <div
+                          style={{
+                            width: 16,
+                            height: 16,
+                            borderRadius: '50%',
+                            border: selected ? '5px solid var(--brand-primary)' : '1px solid var(--border-strong)',
+                            background: selected ? '#ffffff' : 'transparent',
+                            marginTop: 2,
+                            flexShrink: 0
+                          }}
                         />
-                        <strong style={{ fontSize: '0.875rem' }}>{p.title}</strong>
+                        <div>
+                          <div style={{ fontSize: '0.825rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                            {p.title}
+                          </div>
+                          <p style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', marginTop: 3 }}>
+                            {p.desc}
+                          </p>
+                        </div>
                       </div>
-                      <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: 6, marginLeft: 24 }}>
-                        {p.desc}
-                      </p>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
 
-                {/* Educational Alert */}
+                {/* Compliance Notice */}
                 <div
                   style={{
-                    padding: 12,
-                    borderRadius: 10,
-                    background: 'rgba(245, 158, 11, 0.1)',
-                    border: '1px solid rgba(245, 158, 11, 0.3)',
+                    padding: '10px 12px',
+                    borderRadius: 8,
+                    background: 'var(--status-warning-bg)',
+                    border: '1px solid var(--status-warning-border)',
                     display: 'flex',
                     gap: 10,
-                    fontSize: '0.75rem',
-                    color: '#fef3c7'
+                    fontSize: '0.73rem',
+                    color: 'var(--text-secondary)'
                   }}
                 >
-                  <Info size={18} color="#fbbf24" style={{ flexShrink: 0 }} />
+                  <Info size={16} color="var(--status-warning-text)" style={{ flexShrink: 0, marginTop: 1 }} />
                   <div>
-                    <strong>Meta API Compliance:</strong> The official Instagram API does not provide a general endpoint to verify whether an arbitrary commenter is a follower. Self-attestation is the approved compliant pattern.
+                    <strong style={{ color: 'var(--status-warning-text)' }}>Meta Platform Policy:</strong> Self-attestation via interactive DM quick-replies is the compliant pattern approved for Instagram Graph API messaging.
                   </div>
                 </div>
 
                 {followerPolicy === 'SELF_ATTESTATION' && (
                   <div>
-                    <label style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-muted)' }}>Follow Prompt Text</label>
+                    <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                      Gate Prompt Message
+                    </label>
                     <textarea
                       value={followerPrompt}
                       onChange={(e) => setFollowerPrompt(e.target.value)}
                       className="input-textarea"
-                      style={{ marginTop: 6, minHeight: 70 }}
+                      style={{ marginTop: 6, minHeight: 68 }}
                     />
                   </div>
                 )}
@@ -498,166 +637,293 @@ export const AutomationBuilder: React.FC<AutomationBuilderProps> = ({
             {step === 5 && (
               <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
                 <div>
-                  <h4 style={{ fontSize: '0.95rem', fontWeight: 700 }}>Resource Delivery Details</h4>
-                  <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                    Attach your Playbook PDF, product URL, or website landing page
+                  <h4 style={{ fontSize: '0.9rem', fontWeight: 600 }}>Destination Asset & Attribution</h4>
+                  <p style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)', marginTop: 2 }}>
+                    Configure the resource payload and UTM tracking parameters dispatched upon completion
                   </p>
                 </div>
 
                 <div>
-                  <label style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-muted)' }}>Resource Name</label>
+                  <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                    Asset Display Title
+                  </label>
                   <input
                     type="text"
                     value={resourceName}
                     onChange={(e) => setResourceName(e.target.value)}
                     className="input-text"
                     style={{ marginTop: 6 }}
-                    placeholder="e.g. 2026 Growth Playbook PDF"
+                    placeholder="e.g. 2026 Growth Playbook (PDF)"
                   />
                 </div>
 
                 <div>
-                  <label style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-muted)' }}>Destination URL</label>
+                  <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                    Destination URL
+                  </label>
                   <input
                     type="url"
                     value={destinationUrl}
                     onChange={(e) => setDestinationUrl(e.target.value)}
                     className="input-text"
-                    style={{ marginTop: 6 }}
+                    style={{ marginTop: 6, fontFamily: 'var(--font-mono)', fontSize: '0.8rem' }}
                     placeholder="https://example.com/playbook.pdf"
                   />
                 </div>
 
                 <div>
-                  <label style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-muted)' }}>Campaign Tag (UTM)</label>
+                  <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                    UTM Campaign Tag
+                  </label>
                   <input
                     type="text"
                     value={campaignTag}
                     onChange={(e) => setCampaignTag(e.target.value)}
                     className="input-text"
-                    style={{ marginTop: 6 }}
-                    placeholder="e.g. ig_reel_playbook"
+                    style={{ marginTop: 6, fontFamily: 'var(--font-mono)', fontSize: '0.8rem' }}
+                    placeholder="ig_reel_playbook"
                   />
                 </div>
               </div>
             )}
           </div>
 
-          {/* Right: Live Visual Instagram Experience Mockup */}
-          <div style={{ flex: 1, padding: 24, background: 'rgba(0, 0, 0, 0.3)', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-            <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: 14, letterSpacing: '0.05em' }}>
-              Live Flow Preview
-            </span>
+          {/* Right Pane: Realistic iOS / Instagram Dark Mode Mockup */}
+          <div
+            style={{
+              flex: 0.95,
+              padding: 22,
+              background: '#09090b',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              overflowY: 'auto'
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 12 }}>
+              <span className="status-dot online" style={{ width: 5, height: 5 }} />
+              <span
+                style={{
+                  fontSize: '0.68rem',
+                  fontWeight: 600,
+                  color: 'var(--text-tertiary)',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.06em',
+                  fontFamily: 'var(--font-mono)'
+                }}
+              >
+                Live Recipient Simulation
+              </span>
+            </div>
 
-            {/* Mock Smartphone Frame */}
+            {/* iOS Device Frame */}
             <div
               style={{
-                width: 310,
-                background: '#090d16',
-                borderRadius: 24,
-                border: '1px solid rgba(255, 255, 255, 0.15)',
-                boxShadow: '0 20px 40px rgba(0, 0, 0, 0.7)',
-                overflow: 'hidden',
-                display: 'flex',
-                flexDirection: 'column'
+                width: 316,
+                background: '#000000',
+                borderRadius: 32,
+                padding: 8,
+                border: '1px solid rgba(255, 255, 255, 0.14)',
+                boxShadow: '0 24px 48px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.1)'
               }}
             >
-              {/* Phone Header */}
-              <div style={{ padding: '10px 14px', background: '#111827', display: 'flex', alignItems: 'center', gap: 8, borderBottom: '1px solid rgba(255, 255, 255, 0.05)' }}>
-                <InstagramIcon size={16} color="#ec4899" />
-                <span style={{ fontSize: '0.78rem', fontWeight: 700 }}>Instagram Direct</span>
-              </div>
-
-              {/* Phone Mock Content */}
-              <div style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 14, minHeight: 330, fontSize: '0.78rem' }}>
-                {/* 1. Comment Mock */}
-                <div style={{ background: 'rgba(255, 255, 255, 0.04)', padding: 10, borderRadius: 10, border: '1px solid rgba(255, 255, 255, 0.05)' }}>
-                  <div style={{ fontWeight: 700, color: '#a78bfa', fontSize: '0.72rem' }}>@commenter_fan (Comment)</div>
-                  <div style={{ marginTop: 2 }}>{rawKeywords.split(',')[0] || 'PLAYBOOK'}</div>
+              <div
+                style={{
+                  background: '#0b0b0e',
+                  borderRadius: 25,
+                  overflow: 'hidden',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  minHeight: 400,
+                  border: '1px solid rgba(255, 255, 255, 0.05)'
+                }}
+              >
+                {/* Dynamic Island / Status Bar */}
+                <div style={{ paddingTop: 8, paddingBottom: 6, display: 'flex', justifyContent: 'center', background: '#121216' }}>
+                  <div style={{ width: 72, height: 16, borderRadius: 999, background: '#000000', border: '1px solid rgba(255,255,255,0.06)' }} />
                 </div>
 
-                {/* 2. Public Reply Mock */}
-                {publicReplyEnabled && (
-                  <div style={{ background: 'rgba(99, 102, 241, 0.12)', padding: 10, borderRadius: 10, border: '1px solid rgba(99, 102, 241, 0.25)', marginLeft: 12 }}>
-                    <div style={{ fontWeight: 700, color: '#818cf8', fontSize: '0.72rem' }}>Your Account (Public Reply)</div>
-                    <div style={{ marginTop: 2 }}>
-                      {publicReplyText.replace('{{commenter_name}}', 'commenter_fan')}
+                {/* Instagram App Header */}
+                <div
+                  style={{
+                    padding: '8px 14px 10px',
+                    background: '#121216',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    borderBottom: '1px solid rgba(255, 255, 255, 0.07)'
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <InstagramIcon size={15} color="#fafafa" />
+                    <span style={{ fontSize: '0.76rem', fontWeight: 600, color: '#fafafa' }}>
+                      Instagram Direct
+                    </span>
+                  </div>
+                  <span style={{ fontSize: '0.65rem', color: 'var(--text-tertiary)', fontFamily: 'var(--font-mono)' }}>
+                    PREVIEW
+                  </span>
+                </div>
+
+                {/* Thread Body */}
+                <div style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 12, flex: 1, fontSize: '0.76rem' }}>
+                  {/* Section 1: Reel Comment Trigger */}
+                  <div style={{ fontSize: '0.65rem', color: 'var(--text-tertiary)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                    1. Reel Comment Thread
+                  </div>
+
+                  <div
+                    style={{
+                      background: '#16161a',
+                      padding: '9px 11px',
+                      borderRadius: 10,
+                      border: '1px solid rgba(255, 255, 255, 0.06)'
+                    }}
+                  >
+                    <div style={{ fontWeight: 600, color: 'var(--text-secondary)', fontSize: '0.7rem' }}>
+                      @commenter_fan
+                    </div>
+                    <div style={{ marginTop: 2, color: '#fafafa', fontWeight: 500 }}>
+                      {parsedKeywordList[0] || 'PLAYBOOK'}
                     </div>
                   </div>
-                )}
 
-                {/* 3. DM Message Mock */}
-                {dmFlowEnabled && (
-                  <div style={{ background: 'rgba(236, 72, 153, 0.12)', padding: 10, borderRadius: 10, border: '1px solid rgba(236, 72, 153, 0.25)' }}>
-                    <div style={{ fontWeight: 700, color: '#f472b6', fontSize: '0.72rem' }}>Direct Message</div>
-                    <div style={{ marginTop: 2 }}>
-                      {followerPolicy === 'SELF_ATTESTATION'
-                        ? followerPrompt
-                        : dmMessageText.replace('{{commenter_name}}', 'commenter_fan')}
-                    </div>
-
-                    {/* Destination Link */}
-                    {followerPolicy === 'SKIP' && destinationUrl && (
-                      <div style={{ marginTop: 8, padding: '6px 8px', background: 'rgba(16, 185, 129, 0.15)', borderRadius: 6, color: '#34d399', display: 'flex', alignItems: 'center', gap: 5 }}>
-                        <Link2 size={13} />
-                        <span style={{ fontWeight: 600 }}>{resourceName}</span>
+                  {/* Public Reply Preview */}
+                  {publicReplyEnabled && (
+                    <div
+                      style={{
+                        background: 'rgba(59, 130, 246, 0.08)',
+                        padding: '9px 11px',
+                        borderRadius: 10,
+                        border: '1px solid rgba(59, 130, 246, 0.22)',
+                        marginLeft: 14
+                      }}
+                    >
+                      <div style={{ fontWeight: 600, color: '#60a5fa', fontSize: '0.68rem' }}>
+                        Author Reply (Public)
                       </div>
-                    )}
-
-                    {/* Quick Reply Buttons */}
-                    <div style={{ display: 'flex', gap: 5, marginTop: 10, flexWrap: 'wrap' }}>
-                      {followerPolicy === 'SELF_ATTESTATION' ? (
-                        <>
-                          <span style={{ padding: '4px 8px', borderRadius: 12, background: '#8b5cf6', color: '#fff', fontSize: '0.7rem', fontWeight: 600 }}>
-                            I've followed! ✅
-                          </span>
-                        </>
-                      ) : (
-                        quickReplies.split(',').filter(Boolean).map((q, i) => (
-                          <span key={i} style={{ padding: '4px 8px', borderRadius: 12, background: 'rgba(255, 255, 255, 0.1)', color: '#fff', fontSize: '0.7rem' }}>
-                            {q.trim()}
-                          </span>
-                        ))
-                      )}
+                      <div style={{ marginTop: 2, color: 'var(--text-primary)', lineHeight: 1.4 }}>
+                        {publicReplyText.replace('{{commenter_name}}', 'commenter_fan')}
+                      </div>
                     </div>
-                  </div>
-                )}
+                  )}
+
+                  {/* Section 2: Direct Message Inbox */}
+                  {dmFlowEnabled && (
+                    <>
+                      <div style={{ fontSize: '0.65rem', color: 'var(--text-tertiary)', textTransform: 'uppercase', letterSpacing: '0.04em', marginTop: 4 }}>
+                        2. Direct Message Inbox
+                      </div>
+
+                      <div
+                        style={{
+                          background: '#1f1f24',
+                          padding: '10px 12px',
+                          borderRadius: '14px 14px 14px 4px',
+                          border: '1px solid rgba(255, 255, 255, 0.08)',
+                          color: '#fafafa',
+                          lineHeight: 1.42
+                        }}
+                      >
+                        <div>
+                          {followerPolicy === 'SELF_ATTESTATION'
+                            ? followerPrompt
+                            : dmMessageText.replace('{{commenter_name}}', 'commenter_fan')}
+                        </div>
+
+                        {/* Resource Card Attachment */}
+                        {followerPolicy === 'SKIP' && destinationUrl && (
+                          <div
+                            style={{
+                              marginTop: 8,
+                              padding: '7px 10px',
+                              background: 'rgba(16, 185, 129, 0.12)',
+                              border: '1px solid rgba(16, 185, 129, 0.28)',
+                              borderRadius: 8,
+                              color: '#34d399',
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: 6,
+                              fontSize: '0.72rem'
+                            }}
+                          >
+                            <Link2 size={12} />
+                            <span style={{ fontWeight: 600 }}>{resourceName}</span>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Quick Reply Chips */}
+                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                        {followerPolicy === 'SELF_ATTESTATION' ? (
+                          <span
+                            style={{
+                              padding: '5px 11px',
+                              borderRadius: 999,
+                              background: '#2563eb',
+                              color: '#ffffff',
+                              fontSize: '0.7rem',
+                              fontWeight: 600
+                            }}
+                          >
+                            I've followed ✓
+                          </span>
+                        ) : (
+                          quickReplies
+                            .split(',')
+                            .filter(Boolean)
+                            .map((q, i) => (
+                              <span
+                                key={i}
+                                style={{
+                                  padding: '4px 10px',
+                                  borderRadius: 999,
+                                  background: 'transparent',
+                                  border: '1px solid rgba(59, 130, 246, 0.45)',
+                                  color: '#60a5fa',
+                                  fontSize: '0.7rem',
+                                  fontWeight: 500
+                                }}
+                              >
+                                {q.trim()}
+                              </span>
+                            ))
+                        )}
+                      </div>
+                    </>
+                  )}
+                </div>
               </div>
             </div>
           </div>
         </div>
 
-        {/* Footer Navigation */}
-        <div
-          style={{
-            padding: '16px 24px',
-            borderTop: '1px solid var(--border-subtle)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            background: 'rgba(15, 23, 42, 0.8)'
-          }}
-        >
+        {/* Modal Footer */}
+        <div className="modal-footer">
           <button
+            type="button"
             onClick={() => setStep((s) => Math.max(1, s - 1))}
             disabled={step === 1}
             className="btn-outline"
-            style={{ opacity: step === 1 ? 0.4 : 1 }}
           >
-            <ChevronLeft size={16} />
-            <span>Previous</span>
+            <ChevronLeft size={15} />
+            <span>Back</span>
           </button>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <button type="button" onClick={onClose} className="btn-outline">
+              Cancel
+            </button>
             {step < 5 ? (
-              <button onClick={() => setStep((s) => Math.min(5, s + 1))} className="btn-primary">
+              <button type="button" onClick={() => setStep((s) => Math.min(5, s + 1))} className="btn-primary">
                 <span>Continue</span>
-                <ChevronRight size={16} />
+                <ChevronRight size={15} />
               </button>
             ) : (
-              <button onClick={handleSave} className="btn-primary" style={{ background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)', boxShadow: '0 4px 14px rgba(16, 185, 129, 0.4)' }}>
-                <Check size={16} />
-                <span>Save & Activate Rule</span>
+              <button type="button" onClick={handleSave} className="btn-accent">
+                <Check size={15} />
+                <span>Deploy Automation Rule</span>
               </button>
             )}
           </div>

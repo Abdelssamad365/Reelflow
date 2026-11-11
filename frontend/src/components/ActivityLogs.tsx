@@ -1,14 +1,12 @@
 import React, { useState } from 'react';
 import {
   Search,
-  Filter,
-  CheckCircle2,
-  XCircle,
-  AlertTriangle,
-  Send,
-  Link2,
   Eye,
-  X
+  X,
+  RefreshCw,
+  Terminal,
+  AlertCircle,
+  CheckCircle2
 } from 'lucide-react';
 import { ActivityLogItem } from '../types';
 
@@ -32,127 +30,151 @@ export const ActivityLogs: React.FC<ActivityLogsProps> = ({ logs, onRefresh }) =
     return matchesSearch && matchesStatus;
   });
 
+  const statuses = ['ALL', 'SUCCESS', 'PARTIAL', 'FAILED', 'SKIPPED'];
+
   return (
     <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-      {/* Search and Filters Header */}
+      {/* Telemetry Filter Toolbar */}
       <div
-        className="glass-panel"
+        className="surface-card"
         style={{
-          padding: '16px 20px',
+          padding: '14px 18px',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
           flexWrap: 'wrap',
-          gap: 16
+          gap: 14
         }}
       >
-        <div style={{ position: 'relative', width: '100%', maxWidth: 360 }}>
-          <Search
-            size={16}
-            style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-dim)' }}
-          />
-          <input
-            type="text"
-            placeholder="Search comment or username..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="input-text"
-            style={{ paddingLeft: 36 }}
-          />
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1, minWidth: 260 }}>
+          <div style={{ position: 'relative', width: '100%', maxWidth: 360 }}>
+            <Search
+              size={15}
+              style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-tertiary)' }}
+            />
+            <input
+              type="text"
+              placeholder="Filter logs by username or comment text..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="input-text"
+              style={{ paddingLeft: 34, paddingBlock: 7 }}
+            />
+          </div>
+          <span className="tabular-nums" style={{ fontSize: '0.76rem', color: 'var(--text-tertiary)' }}>
+            {filtered.length} events
+          </span>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          {['ALL', 'SUCCESS', 'PARTIAL', 'FAILED', 'SKIPPED'].map((st) => (
-            <button
-              key={st}
-              onClick={() => setStatusFilter(st)}
-              className={statusFilter === st ? 'btn-primary' : 'btn-outline'}
-              style={{ padding: '6px 14px', fontSize: '0.8rem' }}
-            >
-              {st}
-            </button>
-          ))}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <div className="segmented-control">
+            {statuses.map((st) => (
+              <button
+                key={st}
+                onClick={() => setStatusFilter(st)}
+                className={`segmented-item ${statusFilter === st ? 'active' : ''}`}
+                style={{ padding: '5px 11px', fontSize: '0.75rem' }}
+              >
+                {st}
+              </button>
+            ))}
+          </div>
+
+          <button onClick={onRefresh} className="btn-outline" style={{ padding: '7px 10px' }} title="Refresh execution logs">
+            <RefreshCw size={13} />
+            <span>Refresh</span>
+          </button>
         </div>
       </div>
 
-      {/* Logs Table */}
-      <div className="glass-panel" style={{ overflow: 'hidden' }}>
+      {/* Telemetry Data Table */}
+      <div className="surface-card" style={{ overflow: 'hidden' }}>
         <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.85rem' }}>
+          <table className="data-table">
             <thead>
-              <tr style={{ borderBottom: '1px solid var(--border-subtle)', background: 'rgba(0, 0, 0, 0.2)', color: 'var(--text-muted)', fontSize: '0.75rem', textTransform: 'uppercase' }}>
-                <th style={{ padding: '12px 16px' }}>Timestamp</th>
-                <th style={{ padding: '12px 16px' }}>Target Reel</th>
-                <th style={{ padding: '12px 16px' }}>Commenter</th>
-                <th style={{ padding: '12px 16px' }}>Comment Text</th>
-                <th style={{ padding: '12px 16px' }}>Matched Rule</th>
-                <th style={{ padding: '12px 16px' }}>Status</th>
-                <th style={{ padding: '12px 16px' }}>Actions</th>
-                <th style={{ padding: '12px 16px' }}>Details</th>
+              <tr>
+                <th>Timestamp</th>
+                <th>Media Target</th>
+                <th>Commenter</th>
+                <th>Comment Payload</th>
+                <th>Matched Rule</th>
+                <th>Status</th>
+                <th>Dispatched Stages</th>
+                <th style={{ textAlign: 'right' }}>Trace</th>
               </tr>
             </thead>
             <tbody>
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={8} style={{ padding: 36, textAlign: 'center', color: 'var(--text-dim)' }}>
-                    No activity logs found matching the filter criteria.
+                  <td colSpan={8} style={{ padding: 48, textAlign: 'center', color: 'var(--text-tertiary)' }}>
+                    No execution events match the active filter criteria.
                   </td>
                 </tr>
               ) : (
                 filtered.map((item) => (
-                  <tr key={item.id} style={{ borderBottom: '1px solid rgba(255, 255, 255, 0.04)' }}>
-                    <td style={{ padding: '12px 16px', color: 'var(--text-dim)', fontSize: '0.78rem' }}>
+                  <tr key={item.id}>
+                    <td className="tabular-nums" style={{ fontFamily: 'var(--font-mono)', fontSize: '0.74rem', color: 'var(--text-tertiary)' }}>
                       {new Date(item.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
                     </td>
-                    <td style={{ padding: '12px 16px', fontSize: '0.78rem', color: '#94a3b8' }}>
+                    <td style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
                       #{item.media_id.slice(-6)}
                     </td>
-                    <td style={{ padding: '12px 16px', fontWeight: 600 }}>@{item.commenter_username || 'user'}</td>
-                    <td style={{ padding: '12px 16px', maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    <td style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
+                      @{item.commenter_username || 'user'}
+                    </td>
+                    <td style={{ maxWidth: 230, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--text-secondary)' }}>
                       "{item.comment_text}"
                     </td>
-                    <td style={{ padding: '12px 16px', color: '#a78bfa' }}>
-                      {item.automation_name || '—'}
+                    <td>
+                      {item.automation_name ? (
+                        <span className="mono-chip">{item.automation_name}</span>
+                      ) : (
+                        <span style={{ color: 'var(--text-tertiary)' }}>—</span>
+                      )}
                     </td>
-                    <td style={{ padding: '12px 16px' }}>
-                      <span className={`badge ${
-                        item.status === 'SUCCESS'
-                          ? 'badge-active'
-                          : item.status === 'PARTIAL'
-                          ? 'badge-paused'
-                          : item.status === 'SKIPPED'
-                          ? 'badge-none'
-                          : 'badge-failed'
-                      }`}>
+                    <td>
+                      <span
+                        className={`badge ${
+                          item.status === 'SUCCESS'
+                            ? 'badge-active'
+                            : item.status === 'PARTIAL'
+                            ? 'badge-paused'
+                            : item.status === 'SKIPPED'
+                            ? 'badge-none'
+                            : 'badge-failed'
+                        }`}
+                      >
                         {item.status}
                       </span>
                     </td>
-                    <td style={{ padding: '12px 16px' }}>
-                      <div style={{ display: 'flex', gap: 6 }}>
-                        {item.public_reply_sent && (
-                          <span style={{ fontSize: '0.7rem', padding: '2px 6px', borderRadius: 4, background: 'rgba(99, 102, 241, 0.2)', color: '#818cf8' }}>
-                            Reply
-                          </span>
-                        )}
-                        {item.dm_sent && (
-                          <span style={{ fontSize: '0.7rem', padding: '2px 6px', borderRadius: 4, background: 'rgba(236, 72, 153, 0.2)', color: '#f472b6' }}>
-                            DM
-                          </span>
-                        )}
+                    <td>
+                      <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
+                        {item.public_reply_sent && <span className="pipeline-pill enabled">Reply</span>}
+                        {item.dm_sent && <span className="pipeline-pill enabled">DM</span>}
                         {item.resource_delivered && (
-                          <span style={{ fontSize: '0.7rem', padding: '2px 6px', borderRadius: 4, background: 'rgba(16, 185, 129, 0.2)', color: '#34d399' }}>
+                          <span
+                            className="pipeline-pill"
+                            style={{
+                              background: 'var(--status-success-bg)',
+                              color: 'var(--status-success-text)',
+                              borderColor: 'var(--status-success-border)'
+                            }}
+                          >
                             Link
                           </span>
                         )}
+                        {!item.public_reply_sent && !item.dm_sent && !item.resource_delivered && (
+                          <span style={{ fontSize: '0.72rem', color: 'var(--text-tertiary)' }}>—</span>
+                        )}
                       </div>
                     </td>
-                    <td style={{ padding: '12px 16px' }}>
+                    <td style={{ textAlign: 'right' }}>
                       <button
                         onClick={() => setSelectedLog(item)}
                         className="btn-outline"
-                        style={{ padding: '4px 8px', fontSize: '0.75rem' }}
+                        style={{ padding: '4px 9px', fontSize: '0.74rem' }}
                       >
-                        <Eye size={13} />
+                        <Eye size={12} />
                         <span>Inspect</span>
                       </button>
                     </td>
@@ -164,60 +186,152 @@ export const ActivityLogs: React.FC<ActivityLogsProps> = ({ logs, onRefresh }) =
         </div>
       </div>
 
-      {/* Detail Modal */}
+      {/* Execution Trace Inspector Modal */}
       {selectedLog && (
-        <div className="modal-overlay">
+        <div className="modal-overlay" onClick={() => setSelectedLog(null)}>
           <div
-            className="glass-panel animate-fade-in"
-            style={{
-              width: '100%',
-              maxWidth: 580,
-              background: '#0d1322',
-              borderColor: 'rgba(139, 92, 246, 0.4)',
-              padding: 24
-            }}
+            className="modal-surface animate-fade-in"
+            style={{ width: '100%', maxWidth: 600 }}
+            onClick={(e) => e.stopPropagation()}
           >
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
-              <h3 style={{ fontSize: '1.1rem', fontWeight: 700 }}>Execution Trace Details</h3>
-              <button onClick={() => setSelectedLog(null)} className="btn-outline" style={{ padding: 4 }}>
-                <X size={18} />
+            <div className="modal-header">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <div
+                  style={{
+                    width: 32,
+                    height: 32,
+                    borderRadius: 8,
+                    background: 'var(--brand-subtle)',
+                    border: '1px solid var(--brand-border)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center'
+                  }}
+                >
+                  <Terminal size={15} color="#60a5fa" />
+                </div>
+                <div>
+                  <h3 style={{ fontSize: '0.95rem', fontWeight: 600 }}>Execution Trace Inspector</h3>
+                  <p style={{ fontSize: '0.72rem', color: 'var(--text-tertiary)', fontFamily: 'var(--font-mono)' }}>
+                    TRACE #{selectedLog.id.slice(0, 12)}
+                  </p>
+                </div>
+              </div>
+              <button onClick={() => setSelectedLog(null)} className="btn-outline" style={{ padding: 6 }}>
+                <X size={15} />
               </button>
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12, fontSize: '0.85rem' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid var(--border-subtle)', paddingBottom: 8 }}>
-                <span style={{ color: 'var(--text-muted)' }}>Execution ID:</span>
-                <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.78rem' }}>{selectedLog.id}</span>
+            <div style={{ padding: 22, display: 'flex', flexDirection: 'column', gap: 14, fontSize: '0.825rem' }}>
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: '1fr 1fr',
+                  gap: 10,
+                  padding: 14,
+                  borderRadius: 10,
+                  background: '#0c0c0f',
+                  border: '1px solid var(--border-subtle)'
+                }}
+              >
+                <div>
+                  <div style={{ fontSize: '0.68rem', color: 'var(--text-tertiary)', textTransform: 'uppercase', fontWeight: 600 }}>
+                    Execution ID
+                  </div>
+                  <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.76rem', color: 'var(--text-primary)', marginTop: 2 }}>
+                    {selectedLog.id}
+                  </div>
+                </div>
+                <div>
+                  <div style={{ fontSize: '0.68rem', color: 'var(--text-tertiary)', textTransform: 'uppercase', fontWeight: 600 }}>
+                    Target Media ID
+                  </div>
+                  <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.76rem', color: 'var(--text-primary)', marginTop: 2 }}>
+                    {selectedLog.media_id}
+                  </div>
+                </div>
+                <div>
+                  <div style={{ fontSize: '0.68rem', color: 'var(--text-tertiary)', textTransform: 'uppercase', fontWeight: 600 }}>
+                    Comment ID
+                  </div>
+                  <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.76rem', color: 'var(--text-secondary)', marginTop: 2 }}>
+                    {selectedLog.comment_id}
+                  </div>
+                </div>
+                <div>
+                  <div style={{ fontSize: '0.68rem', color: 'var(--text-tertiary)', textTransform: 'uppercase', fontWeight: 600 }}>
+                    Follower Gate Status
+                  </div>
+                  <div style={{ marginTop: 3 }}>
+                    <span className="badge badge-brand">{selectedLog.eligibility_status}</span>
+                  </div>
+                </div>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid var(--border-subtle)', paddingBottom: 8 }}>
-                <span style={{ color: 'var(--text-muted)' }}>Target Media ID:</span>
-                <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.78rem' }}>{selectedLog.media_id}</span>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid var(--border-subtle)', paddingBottom: 8 }}>
-                <span style={{ color: 'var(--text-muted)' }}>Comment ID:</span>
-                <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.78rem' }}>{selectedLog.comment_id}</span>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid var(--border-subtle)', paddingBottom: 8 }}>
-                <span style={{ color: 'var(--text-muted)' }}>Follower Eligibility:</span>
-                <span className="badge badge-active">{selectedLog.eligibility_status}</span>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid var(--border-subtle)', paddingBottom: 8 }}>
-                <span style={{ color: 'var(--text-muted)' }}>Actions Succeeded:</span>
-                <span>{selectedLog.actions_succeeded.join(', ') || 'None'}</span>
+
+              {/* Actions Succeeded */}
+              <div>
+                <div style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-tertiary)', textTransform: 'uppercase', marginBottom: 6 }}>
+                  Completed Pipeline Steps
+                </div>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  {selectedLog.actions_succeeded.length > 0 ? (
+                    selectedLog.actions_succeeded.map((act, idx) => (
+                      <span key={idx} className="badge badge-active">
+                        <CheckCircle2 size={12} />
+                        {act}
+                      </span>
+                    ))
+                  ) : (
+                    <span style={{ fontSize: '0.78rem', color: 'var(--text-tertiary)' }}>No pipeline actions executed</span>
+                  )}
+                </div>
               </div>
 
               {selectedLog.error_summary && (
-                <div style={{ padding: 12, borderRadius: 8, background: 'rgba(244, 63, 94, 0.1)', border: '1px solid rgba(244, 63, 94, 0.3)', color: '#fb7185' }}>
-                  <strong>Errors:</strong> {selectedLog.error_summary}
+                <div
+                  style={{
+                    padding: 12,
+                    borderRadius: 8,
+                    background: 'var(--status-danger-bg)',
+                    border: '1px solid var(--status-danger-border)',
+                    color: 'var(--status-danger-text)',
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    gap: 8,
+                    fontSize: '0.8rem'
+                  }}
+                >
+                  <AlertCircle size={15} style={{ flexShrink: 0, marginTop: 2 }} />
+                  <div>
+                    <strong>Diagnostic Error:</strong> {selectedLog.error_summary}
+                  </div>
                 </div>
               )}
 
-              <div style={{ marginTop: 12 }}>
-                <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-dim)' }}>RAW COMMENT TEXT</span>
-                <div style={{ marginTop: 4, padding: 10, borderRadius: 8, background: 'rgba(0,0,0,0.4)', border: '1px solid var(--border-subtle)', fontFamily: 'var(--font-mono)' }}>
-                  {selectedLog.comment_text}
+              <div>
+                <div style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-tertiary)', textTransform: 'uppercase', marginBottom: 6 }}>
+                  Raw Webhook Comment Payload
+                </div>
+                <div
+                  style={{
+                    padding: '12px 14px',
+                    borderRadius: 8,
+                    background: '#09090b',
+                    border: '1px solid var(--border-default)',
+                    fontFamily: 'var(--font-mono)',
+                    fontSize: '0.78rem',
+                    color: 'var(--text-primary)'
+                  }}
+                >
+                  @{selectedLog.commenter_username || 'user'}: "{selectedLog.comment_text}"
                 </div>
               </div>
+            </div>
+
+            <div className="modal-footer" style={{ justifyContent: 'flex-end' }}>
+              <button onClick={() => setSelectedLog(null)} className="btn-secondary">
+                Close Inspector
+              </button>
             </div>
           </div>
         </div>

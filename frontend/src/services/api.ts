@@ -36,7 +36,8 @@ async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
 export const api = {
   // Auth & Account
   getAccountStatus: () => fetchJson<InstagramAccount>('/auth/status'),
-  connectAccount: (data: { code?: string; username?: string }) =>
+  getOAuthUrl: () => fetchJson<{ configured: boolean; oauth_url: string | null }>('/auth/oauth-url'),
+  connectAccount: (data: { code?: string; access_token?: string; username?: string; instagram_user_id?: string }) =>
     fetchJson<InstagramAccount>('/auth/connect', {
       method: 'POST',
       body: JSON.stringify(data),

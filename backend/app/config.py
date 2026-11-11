@@ -18,8 +18,8 @@ class Settings(BaseSettings):
     META_WEBHOOK_VERIFY_TOKEN: str = "reelflow_verify_token_secure_123"
     META_REDIRECT_URI: str = "http://localhost:8000/api/auth/meta/callback"
 
-    # When true, uses simulated Meta responses for local testing
-    MOCK_META_API: bool = True
+    # When false, uses real Meta Graph API for production interactions
+    MOCK_META_API: bool = False
 
     CORS_ORIGINS: str = "http://localhost:3000,http://localhost:5173"
 

@@ -1,14 +1,11 @@
 import React, { useState } from 'react';
 import {
   X,
-  PlayCircle,
+  Terminal,
   CheckCircle2,
   AlertCircle,
-  Send,
-  MessageSquare,
-  Link2,
   RefreshCw,
-  Sparkles
+  Play
 } from 'lucide-react';
 import { MediaItem } from '../types';
 import { api } from '../services/api';
@@ -34,15 +31,13 @@ export const SimulatorModal: React.FC<SimulatorModalProps> = ({
   const [result, setResult] = useState<any>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const selectedReel = media.find((m) => m.media_id === selectedMediaId);
-
   const handleSimulate = async () => {
     if (!selectedMediaId) {
       setError('Please select a target Reel');
       return;
     }
     if (!commentText.trim()) {
-      setError('Please enter a comment text');
+      setError('Please enter a comment payload');
       return;
     }
 
@@ -69,52 +64,39 @@ export const SimulatorModal: React.FC<SimulatorModalProps> = ({
   const presets = ['PLAYBOOK', 'GUIDE', 'Send me the link!', 'What is the price?', 'Awesome video!'];
 
   return (
-    <div className="modal-overlay">
+    <div className="modal-overlay" onClick={onClose}>
       <div
-        className="glass-panel animate-fade-in"
-        style={{
-          width: '100%',
-          maxWidth: 620,
-          background: '#0d1322',
-          borderColor: 'rgba(139, 92, 246, 0.4)',
-          overflow: 'hidden'
-        }}
+        className="modal-surface animate-fade-in"
+        style={{ width: '100%', maxWidth: 600 }}
+        onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div
-          style={{
-            padding: '18px 22px',
-            borderBottom: '1px solid var(--border-subtle)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            background: 'rgba(15, 23, 42, 0.6)'
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <div className="modal-header">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
             <div
               style={{
                 width: 34,
                 height: 34,
                 borderRadius: 8,
-                background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
+                background: 'var(--brand-subtle)',
+                border: '1px solid var(--brand-border)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center'
               }}
             >
-              <PlayCircle size={18} color="#ffffff" />
+              <Terminal size={16} color="#60a5fa" />
             </div>
             <div>
-              <h3 style={{ fontSize: '1.05rem', fontWeight: 700 }}>Instagram Comment Simulator</h3>
-              <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                Test per-Reel triggers, replies, and DM gates offline without touching live accounts
+              <h3 style={{ fontSize: '0.98rem', fontWeight: 700 }}>Webhook Comment Event Simulator</h3>
+              <p style={{ fontSize: '0.74rem', color: 'var(--text-tertiary)' }}>
+                Dispatch synthetic Instagram comment events to validate rule matching offline
               </p>
             </div>
           </div>
 
           <button onClick={onClose} className="btn-outline" style={{ padding: 6 }}>
-            <X size={16} />
+            <X size={15} />
           </button>
         </div>
 
@@ -122,7 +104,9 @@ export const SimulatorModal: React.FC<SimulatorModalProps> = ({
         <div style={{ padding: 22, display: 'flex', flexDirection: 'column', gap: 16 }}>
           {/* Target Reel */}
           <div>
-            <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-muted)' }}>Target Reel</label>
+            <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+              Target Media Item
+            </label>
             <select
               value={selectedMediaId}
               onChange={(e) => setSelectedMediaId(e.target.value)}
@@ -137,34 +121,53 @@ export const SimulatorModal: React.FC<SimulatorModalProps> = ({
             </select>
           </div>
 
-          {/* Commenter Username & Own Account toggle */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+          {/* Commenter Handle & Self-Comment Switch */}
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, alignItems: 'end' }}>
             <div>
-              <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-muted)' }}>Commenter Username</label>
+              <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                Simulated Author Handle
+              </label>
               <input
                 type="text"
                 value={commenterUsername}
                 disabled={isOwnAccount}
                 onChange={(e) => setCommenterUsername(e.target.value)}
                 className="input-text"
-                style={{ marginTop: 6 }}
+                style={{ marginTop: 6, fontFamily: 'var(--font-mono)', fontSize: '0.8rem' }}
               />
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', marginTop: 24 }}>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: '0.8rem' }}>
-                <input
-                  type="checkbox"
-                  checked={isOwnAccount}
-                  onChange={(e) => setIsOwnAccount(e.target.checked)}
-                />
-                <span>Simulate as Account's Own Comment</span>
-              </label>
+
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                padding: '9px 12px',
+                borderRadius: 8,
+                background: '#0c0c0f',
+                border: '1px solid var(--border-subtle)'
+              }}
+            >
+              <span style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
+                Simulate as Owner
+              </span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={isOwnAccount}
+                onClick={() => setIsOwnAccount(!isOwnAccount)}
+                className={`toggle-switch ${isOwnAccount ? 'checked' : ''}`}
+              >
+                <span className="toggle-thumb" />
+              </button>
             </div>
           </div>
 
-          {/* Comment Text Input */}
+          {/* Comment Payload */}
           <div>
-            <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-muted)' }}>Comment Text</label>
+            <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+              Comment Text Payload
+            </label>
             <input
               type="text"
               value={commentText}
@@ -173,15 +176,15 @@ export const SimulatorModal: React.FC<SimulatorModalProps> = ({
               style={{ marginTop: 6 }}
               placeholder="e.g. PLAYBOOK"
             />
-            {/* Quick Presets */}
-            <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
-              <span style={{ fontSize: '0.72rem', color: 'var(--text-dim)', alignSelf: 'center' }}>Presets:</span>
+            <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+              <span style={{ fontSize: '0.7rem', color: 'var(--text-tertiary)' }}>Quick payloads:</span>
               {presets.map((p) => (
                 <button
                   key={p}
+                  type="button"
                   onClick={() => setCommentText(p)}
-                  className="btn-outline"
-                  style={{ padding: '3px 8px', fontSize: '0.72rem' }}
+                  className="mono-chip"
+                  style={{ cursor: 'pointer' }}
                 >
                   {p}
                 </button>
@@ -189,65 +192,53 @@ export const SimulatorModal: React.FC<SimulatorModalProps> = ({
             </div>
           </div>
 
-          {/* Simulation Output Card */}
+          {/* Simulation Diagnostic Output */}
           {result && (
             <div
               className="animate-fade-in"
               style={{
                 padding: 16,
-                borderRadius: 12,
+                borderRadius: 10,
                 background:
                   result.status === 'SUCCESS'
-                    ? 'rgba(16, 185, 129, 0.1)'
+                    ? 'var(--status-success-bg)'
                     : result.status === 'RULE_NOT_MET'
-                    ? 'rgba(148, 163, 184, 0.1)'
-                    : 'rgba(244, 63, 94, 0.1)',
+                    ? 'rgba(255, 255, 255, 0.03)'
+                    : 'var(--status-danger-bg)',
                 border:
                   result.status === 'SUCCESS'
-                    ? '1px solid rgba(16, 185, 129, 0.3)'
+                    ? '1px solid var(--status-success-border)'
                     : result.status === 'RULE_NOT_MET'
-                    ? '1px solid rgba(148, 163, 184, 0.3)'
-                    : '1px solid rgba(244, 63, 94, 0.3)'
+                    ? '1px solid var(--border-default)'
+                    : '1px solid var(--status-danger-border)'
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   {result.status === 'SUCCESS' ? (
-                    <CheckCircle2 size={18} color="#34d399" />
+                    <CheckCircle2 size={16} color="var(--status-success-text)" />
                   ) : (
-                    <AlertCircle size={18} color="#fb7185" />
+                    <AlertCircle size={16} color="var(--text-secondary)" />
                   )}
-                  <strong style={{ fontSize: '0.9rem' }}>
-                    Outcome: {result.status}
+                  <strong style={{ fontSize: '0.85rem', fontFamily: 'var(--font-mono)' }}>
+                    STATUS: {result.status}
                   </strong>
                 </div>
                 {result.automation_name && (
-                  <span style={{ fontSize: '0.75rem', color: '#a78bfa' }}>
-                    Rule: {result.automation_name}
-                  </span>
+                  <span className="mono-chip">{result.automation_name}</span>
                 )}
               </div>
 
               {result.reason && (
-                <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: 6 }}>
+                <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginBottom: 8 }}>
                   {result.reason}
                 </p>
               )}
 
               {result.actions_succeeded && result.actions_succeeded.length > 0 && (
-                <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
+                <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
                   {result.actions_succeeded.map((act: string) => (
-                    <span
-                      key={act}
-                      style={{
-                        fontSize: '0.72rem',
-                        fontWeight: 600,
-                        padding: '3px 8px',
-                        borderRadius: 6,
-                        background: 'rgba(16, 185, 129, 0.2)',
-                        color: '#34d399'
-                      }}
-                    >
+                    <span key={act} className="badge badge-active">
                       ✓ {act}
                     </span>
                   ))}
@@ -257,35 +248,33 @@ export const SimulatorModal: React.FC<SimulatorModalProps> = ({
           )}
 
           {error && (
-            <div style={{ padding: 12, borderRadius: 8, background: 'rgba(244, 63, 94, 0.15)', color: '#fb7185', fontSize: '0.85rem' }}>
+            <div
+              style={{
+                padding: 12,
+                borderRadius: 8,
+                background: 'var(--status-danger-bg)',
+                border: '1px solid var(--status-danger-border)',
+                color: 'var(--status-danger-text)',
+                fontSize: '0.8rem'
+              }}
+            >
               {error}
             </div>
           )}
         </div>
 
         {/* Footer */}
-        <div
-          style={{
-            padding: '16px 22px',
-            borderTop: '1px solid var(--border-subtle)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'flex-end',
-            gap: 10,
-            background: 'rgba(15, 23, 42, 0.8)'
-          }}
-        >
-          <button onClick={onClose} className="btn-secondary">
+        <div className="modal-footer" style={{ justifyContent: 'flex-end', gap: 8 }}>
+          <button onClick={onClose} className="btn-outline">
             Close
           </button>
           <button
             onClick={handleSimulate}
             disabled={isRunning}
             className="btn-primary"
-            style={{ background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)' }}
           >
-            {isRunning ? <RefreshCw size={15} className="animate-spin" /> : <PlayCircle size={15} />}
-            <span>{isRunning ? 'Simulating...' : 'Simulate Comment Event'}</span>
+            {isRunning ? <RefreshCw size={14} className="animate-spin" /> : <Play size={14} />}
+            <span>{isRunning ? 'Executing...' : 'Dispatch Event'}</span>
           </button>
         </div>
       </div>

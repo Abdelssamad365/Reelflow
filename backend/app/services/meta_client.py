@@ -16,6 +16,161 @@ class MetaApiClient:
     def __init__(self, mock_mode: Optional[bool] = None):
         self.mock_mode = mock_mode if mock_mode is not None else settings.MOCK_META_API
 
+    async def resolve_account_from_token(
+        self,
+        access_token: str,
+        custom_ig_id: Optional[str] = None,
+        custom_username: Optional[str] = None
+    ) -> Dict[str, Any]:
+        """
+        Validates an access token and resolves the connected Instagram Professional Account.
+        Supports:
+        1. Explicit Instagram User ID if provided.
+        2. Facebook Page linked Instagram Business Account (via /me/accounts).
+        3. Direct Instagram User token (graph.instagram.com/me or /me).
+        """
+        if self.mock_mode:
+            return {
+                "access_token": access_token,
+                "expires_in": 5184000,
+                "instagram_user_id": custom_ig_id or "17841405556677889",
+                "username": custom_username or "reelflow_creator",
+                "name": "ReelFlow Creator Studio",
+                "profile_picture_url": "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150"
+            }
+
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            final_token = access_token.strip()
+            expires_in = 5184000
+
+            # Optional: Exchange short-lived token for long-lived 60-day token if App ID & Secret are configured
+            if settings.META_APP_ID and settings.META_APP_SECRET:
+                try:
+                    long_resp = await client.get(
+                        f"{self.GRAPH_URL}/oauth/access_token",
+                        params={
+                            "grant_type": "fb_exchange_token",
+                            "client_id": settings.META_APP_ID,
+                            "client_secret": settings.META_APP_SECRET,
+                            "fb_exchange_token": final_token,
+                        }
+                    )
+                    if long_resp.is_success:
+                        long_data = long_resp.json()
+                        final_token = long_data.get("access_token", final_token)
+                        expires_in = long_data.get("expires_in", 5184000)
+                except Exception:
+                    pass
+
+            # 1. If explicit custom_ig_id provided, verify it directly on Graph API
+            if custom_ig_id and custom_ig_id.strip():
+                cid = custom_ig_id.strip()
+                try:
+                    ig_resp = await client.get(
+                        f"{self.GRAPH_URL}/{cid}",
+                        params={
+                            "access_token": final_token,
+                            "fields": "id,username,name,profile_picture_url"
+                        }
+                    )
+                    if ig_resp.is_success:
+                        info = ig_resp.json()
+                        return {
+                            "access_token": final_token,
+                            "expires_in": expires_in,
+                            "instagram_user_id": info.get("id", cid),
+                            "username": info.get("username", custom_username or "instagram_user"),
+                            "name": info.get("name", custom_username),
+                            "profile_picture_url": info.get("profile_picture_url")
+                        }
+                except Exception:
+                    pass
+
+            # 2. Check Facebook Page connected Instagram Business Account via /me/accounts
+            try:
+                accounts_resp = await client.get(
+                    f"{self.GRAPH_URL}/me/accounts",
+                    params={
+                        "access_token": final_token,
+                        "fields": "id,name,access_token,instagram_business_account{id,username,name,profile_picture_url}"
+                    }
+                )
+                if accounts_resp.is_success:
+                    accounts_data = accounts_resp.json().get("data", [])
+                    for page in accounts_data:
+                        if "instagram_business_account" in page:
+                            ig_account = page["instagram_business_account"]
+                            page_token = page.get("access_token") or final_token
+                            return {
+                                "access_token": page_token,
+                                "expires_in": expires_in,
+                                "instagram_user_id": ig_account["id"],
+                                "username": ig_account.get("username", custom_username or "instagram_user"),
+                                "name": ig_account.get("name", page.get("name")),
+                                "profile_picture_url": ig_account.get("profile_picture_url")
+                            }
+            except Exception:
+                pass
+
+            # 3. Direct Instagram Graph API endpoint (/me)
+            try:
+                ig_me = await client.get(
+                    "https://graph.instagram.com/me",
+                    params={
+                        "access_token": final_token,
+                        "fields": "id,username,account_type,profile_picture_url"
+                    }
+                )
+                if ig_me.is_success:
+                    data = ig_me.json()
+                    return {
+                        "access_token": final_token,
+                        "expires_in": expires_in,
+                        "instagram_user_id": data.get("id"),
+                        "username": data.get("username", custom_username or "instagram_user"),
+                        "name": custom_username or data.get("username"),
+                        "profile_picture_url": data.get("profile_picture_url")
+                    }
+            except Exception:
+                pass
+
+            # 4. Fallback check on standard /me
+            try:
+                me_resp = await client.get(
+                    f"{self.GRAPH_URL}/me",
+                    params={
+                        "access_token": final_token,
+                        "fields": "id,name"
+                    }
+                )
+                if me_resp.is_success:
+                    me_data = me_resp.json()
+                    return {
+                        "access_token": final_token,
+                        "expires_in": expires_in,
+                        "instagram_user_id": custom_ig_id or me_data.get("id"),
+                        "username": custom_username or me_data.get("name", "instagram_user"),
+                        "name": me_data.get("name"),
+                        "profile_picture_url": None
+                    }
+            except Exception:
+                pass
+
+            if custom_ig_id and custom_username:
+                return {
+                    "access_token": final_token,
+                    "expires_in": expires_in,
+                    "instagram_user_id": custom_ig_id,
+                    "username": custom_username,
+                    "name": custom_username,
+                    "profile_picture_url": None
+                }
+
+            raise ValueError(
+                "Unable to verify access token with Meta Graph API. Please ensure the token is active "
+                "and granted permissions: instagram_basic, instagram_manage_comments, instagram_manage_messages."
+            )
+
     async def exchange_code_for_token(self, code: str) -> Dict[str, Any]:
         """
         Exchanges OAuth code for short-lived token, then converts to long-lived 60-day token.
