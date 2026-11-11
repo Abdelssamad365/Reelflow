@@ -67,12 +67,12 @@ export const SimulatorModal: React.FC<SimulatorModalProps> = ({
     <div className="modal-overlay" onClick={onClose}>
       <div
         className="modal-surface animate-fade-in"
-        style={{ width: '100%', maxWidth: 600 }}
+        style={{ width: '100%', maxWidth: 620 }}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
         <div className="modal-header">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <div
               style={{
                 width: 34,
@@ -82,40 +82,40 @@ export const SimulatorModal: React.FC<SimulatorModalProps> = ({
                 border: '1px solid var(--brand-border)',
                 display: 'flex',
                 alignItems: 'center',
-                justifyContent: 'center'
+                justifyContent: 'center',
+                flexShrink: 0
               }}
             >
               <Terminal size={16} color="#60a5fa" />
             </div>
             <div>
-              <h3 style={{ fontSize: '0.98rem', fontWeight: 700 }}>Webhook Comment Event Simulator</h3>
-              <p style={{ fontSize: '0.74rem', color: 'var(--text-tertiary)' }}>
+              <h3 style={{ fontSize: '0.96rem', fontWeight: 700 }}>Webhook Comment Event Simulator</h3>
+              <p style={{ fontSize: '0.73rem', color: 'var(--text-tertiary)' }}>
                 Dispatch synthetic Instagram comment events to validate rule matching offline
               </p>
             </div>
           </div>
 
-          <button onClick={onClose} className="btn-outline" style={{ padding: 6 }}>
+          <button onClick={onClose} className="btn-icon" title="Close Simulator">
             <X size={15} />
           </button>
         </div>
 
-        {/* Content */}
-        <div style={{ padding: 22, display: 'flex', flexDirection: 'column', gap: 16 }}>
+        {/* Body */}
+        <div className="modal-body">
           {/* Target Reel */}
           <div>
-            <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+            <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)', display: 'block', marginBottom: 5 }}>
               Target Media Item
             </label>
             <select
               value={selectedMediaId}
               onChange={(e) => setSelectedMediaId(e.target.value)}
               className="input-select"
-              style={{ marginTop: 6 }}
             >
               {media.map((m) => (
                 <option key={m.media_id} value={m.media_id}>
-                  {m.caption ? m.caption.slice(0, 55) + '...' : `Reel #${m.media_id.slice(-6)}`}
+                  {m.caption ? m.caption.slice(0, 58) + '...' : `Reel #${m.media_id.slice(-6)}`}
                 </option>
               ))}
             </select>
@@ -124,7 +124,7 @@ export const SimulatorModal: React.FC<SimulatorModalProps> = ({
           {/* Commenter Handle & Self-Comment Switch */}
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, alignItems: 'end' }}>
             <div>
-              <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+              <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)', display: 'block', marginBottom: 5 }}>
                 Simulated Author Handle
               </label>
               <input
@@ -133,19 +133,20 @@ export const SimulatorModal: React.FC<SimulatorModalProps> = ({
                 disabled={isOwnAccount}
                 onChange={(e) => setCommenterUsername(e.target.value)}
                 className="input-text"
-                style={{ marginTop: 6, fontFamily: 'var(--font-mono)', fontSize: '0.8rem' }}
+                style={{ fontFamily: 'var(--font-mono)', fontSize: '0.78rem' }}
               />
             </div>
 
             <div
               style={{
+                height: 36,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
-                padding: '9px 12px',
+                padding: '0 12px',
                 borderRadius: 8,
                 background: '#0c0c0f',
-                border: '1px solid var(--border-subtle)'
+                border: '1px solid var(--border-default)'
               }}
             >
               <span style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
@@ -165,7 +166,7 @@ export const SimulatorModal: React.FC<SimulatorModalProps> = ({
 
           {/* Comment Payload */}
           <div>
-            <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+            <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)', display: 'block', marginBottom: 5 }}>
               Comment Text Payload
             </label>
             <input
@@ -173,11 +174,10 @@ export const SimulatorModal: React.FC<SimulatorModalProps> = ({
               value={commentText}
               onChange={(e) => setCommentText(e.target.value)}
               className="input-text"
-              style={{ marginTop: 6 }}
               placeholder="e.g. PLAYBOOK"
             />
             <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-              <span style={{ fontSize: '0.7rem', color: 'var(--text-tertiary)' }}>Quick payloads:</span>
+              <span style={{ fontSize: '0.68rem', color: 'var(--text-tertiary)' }}>Quick payloads:</span>
               {presets.map((p) => (
                 <button
                   key={p}
@@ -197,13 +197,13 @@ export const SimulatorModal: React.FC<SimulatorModalProps> = ({
             <div
               className="animate-fade-in"
               style={{
-                padding: 16,
+                padding: '12px 14px',
                 borderRadius: 10,
                 background:
                   result.status === 'SUCCESS'
                     ? 'var(--status-success-bg)'
                     : result.status === 'RULE_NOT_MET'
-                    ? 'rgba(255, 255, 255, 0.03)'
+                    ? '#0c0c0f'
                     : 'var(--status-danger-bg)',
                 border:
                   result.status === 'SUCCESS'
@@ -213,15 +213,15 @@ export const SimulatorModal: React.FC<SimulatorModalProps> = ({
                     : '1px solid var(--status-danger-border)'
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   {result.status === 'SUCCESS' ? (
-                    <CheckCircle2 size={16} color="var(--status-success-text)" />
+                    <CheckCircle2 size={15} color="var(--status-success-text)" />
                   ) : (
-                    <AlertCircle size={16} color="var(--text-secondary)" />
+                    <AlertCircle size={15} color="var(--text-secondary)" />
                   )}
-                  <strong style={{ fontSize: '0.85rem', fontFamily: 'var(--font-mono)' }}>
-                    STATUS: {result.status}
+                  <strong style={{ fontSize: '0.8rem', fontFamily: 'var(--font-mono)' }}>
+                    OUTCOME: {result.status}
                   </strong>
                 </div>
                 {result.automation_name && (
@@ -230,7 +230,7 @@ export const SimulatorModal: React.FC<SimulatorModalProps> = ({
               </div>
 
               {result.reason && (
-                <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginBottom: 8 }}>
+                <p style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: 4 }}>
                   {result.reason}
                 </p>
               )}
@@ -250,12 +250,12 @@ export const SimulatorModal: React.FC<SimulatorModalProps> = ({
           {error && (
             <div
               style={{
-                padding: 12,
+                padding: '10px 12px',
                 borderRadius: 8,
                 background: 'var(--status-danger-bg)',
                 border: '1px solid var(--status-danger-border)',
                 color: 'var(--status-danger-text)',
-                fontSize: '0.8rem'
+                fontSize: '0.76rem'
               }}
             >
               {error}
@@ -264,18 +264,23 @@ export const SimulatorModal: React.FC<SimulatorModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="modal-footer" style={{ justifyContent: 'flex-end', gap: 8 }}>
-          <button onClick={onClose} className="btn-outline">
-            Close
-          </button>
-          <button
-            onClick={handleSimulate}
-            disabled={isRunning}
-            className="btn-primary"
-          >
-            {isRunning ? <RefreshCw size={14} className="animate-spin" /> : <Play size={14} />}
-            <span>{isRunning ? 'Executing...' : 'Dispatch Event'}</span>
-          </button>
+        <div className="modal-footer">
+          <span style={{ fontSize: '0.7rem', color: 'var(--text-tertiary)', fontFamily: 'var(--font-mono)' }}>
+            LOCAL SANDBOX MODE
+          </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <button onClick={onClose} className="btn-outline">
+              Close
+            </button>
+            <button
+              onClick={handleSimulate}
+              disabled={isRunning}
+              className="btn-primary"
+            >
+              {isRunning ? <RefreshCw size={14} className="animate-spin" /> : <Play size={14} />}
+              <span>{isRunning ? 'Executing...' : 'Dispatch Event'}</span>
+            </button>
+          </div>
         </div>
       </div>
     </div>

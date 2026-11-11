@@ -43,27 +43,17 @@ export const Navbar: React.FC<NavbarProps> = ({
         position: 'sticky',
         top: 0,
         zIndex: 50,
-        background: 'rgba(9, 9, 11, 0.84)',
+        background: 'rgba(9, 9, 11, 0.86)',
         backdropFilter: 'blur(14px)',
         WebkitBackdropFilter: 'blur(14px)',
         borderBottom: '1px solid var(--border-subtle)',
         padding: '10px 24px'
       }}
     >
-      <div
-        style={{
-          maxWidth: 1380,
-          margin: '0 auto',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 16,
-          flexWrap: 'wrap'
-        }}
-      >
-        {/* Brand Identity */}
+      <div className="navbar-grid">
+        {/* Left: Brand Identity */}
         <div
-          style={{ display: 'flex', alignItems: 'center', gap: 11, cursor: 'pointer', userSelect: 'none' }}
+          style={{ display: 'flex', alignItems: 'center', gap: 11, cursor: 'pointer', userSelect: 'none', justifySelf: 'start' }}
           onClick={() => setActiveTab('overview')}
         >
           <div
@@ -76,7 +66,8 @@ export const Navbar: React.FC<NavbarProps> = ({
               boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 2px 6px rgba(0, 0, 0, 0.4)',
               display: 'flex',
               alignItems: 'center',
-              justifyContent: 'center'
+              justifyContent: 'center',
+              flexShrink: 0
             }}
           >
             <Zap size={16} color="#60a5fa" fill="#3b82f6" />
@@ -85,38 +76,40 @@ export const Navbar: React.FC<NavbarProps> = ({
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <span
                 style={{
-                  fontSize: '1.05rem',
+                  fontSize: '1.02rem',
                   fontWeight: 700,
                   letterSpacing: '-0.025em',
                   color: 'var(--text-primary)',
-                  fontFamily: 'var(--font-display)'
+                  fontFamily: 'var(--font-display)',
+                  lineHeight: 1.1
                 }}
               >
                 ReelFlow
               </span>
               <span
                 style={{
-                  fontSize: '0.65rem',
+                  fontSize: '0.62rem',
                   fontFamily: 'var(--font-mono)',
-                  fontWeight: 500,
-                  padding: '1px 6px',
+                  fontWeight: 600,
+                  padding: '2px 6px',
                   borderRadius: 4,
                   background: 'rgba(255, 255, 255, 0.05)',
                   color: 'var(--text-secondary)',
-                  border: '1px solid var(--border-subtle)'
+                  border: '1px solid var(--border-subtle)',
+                  lineHeight: 1
                 }}
               >
                 ENTERPRISE
               </span>
             </div>
-            <div style={{ fontSize: '0.7rem', color: 'var(--text-tertiary)', marginTop: -1 }}>
+            <div style={{ fontSize: '0.68rem', color: 'var(--text-tertiary)', marginTop: 2, lineHeight: 1 }}>
               Instagram Comment & DM Engine
             </div>
           </div>
         </div>
 
-        {/* Center Segmented Navigation */}
-        <nav className="segmented-control" aria-label="Main Navigation">
+        {/* Center: Segmented Navigation */}
+        <nav className="segmented-control" aria-label="Main Navigation" style={{ justifySelf: 'center' }}>
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
@@ -133,50 +126,31 @@ export const Navbar: React.FC<NavbarProps> = ({
           })}
         </nav>
 
-        {/* Right Actions & Account Telemetry */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          {/* Connected Account Pill or Connect Button */}
+        {/* Right: Actions & Account Telemetry */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, justifySelf: 'end' }}>
           {account ? (
-            <div
+            <button
+              type="button"
               onClick={onOpenSettings}
+              className="btn-outline"
               style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-                padding: '6px 11px',
-                borderRadius: 7,
+                padding: '0 11px',
                 background: 'rgba(255, 255, 255, 0.025)',
-                border: '1px solid var(--border-subtle)',
-                fontSize: '0.78rem',
-                cursor: 'pointer',
-                transition: 'border-color 0.15s ease'
+                fontFamily: 'var(--font-mono)',
+                fontSize: '0.75rem',
+                color: 'var(--text-primary)'
               }}
               title="Connected Meta Business Account"
             >
               <span className="status-dot online" />
               <InstagramIcon size={13} color="#a1a1aa" />
-              <span style={{ fontWeight: 500, color: 'var(--text-primary)', fontFamily: 'var(--font-mono)', fontSize: '0.75rem' }}>
-                @{account.username}
-              </span>
-            </div>
+              <span>@{account.username}</span>
+            </button>
           ) : (
             <button
+              type="button"
               onClick={onOpenSettings}
-              style={{
-                padding: '6px 13px',
-                fontSize: '0.78rem',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 7,
-                background: 'linear-gradient(135deg, #ec4899 0%, #8b5cf6 100%)',
-                color: '#ffffff',
-                border: 'none',
-                borderRadius: 7,
-                fontWeight: 600,
-                cursor: 'pointer',
-                boxShadow: '0 2px 10px rgba(236, 72, 153, 0.35)',
-                transition: 'transform 0.15s ease'
-              }}
+              className="btn-accent"
             >
               <InstagramIcon size={14} color="#ffffff" />
               <span>Connect Instagram</span>
@@ -185,10 +159,10 @@ export const Navbar: React.FC<NavbarProps> = ({
 
           {/* Sync Button */}
           <button
+            type="button"
             onClick={onSyncMedia}
             disabled={isSyncing}
             className="btn-outline"
-            style={{ padding: '7px 11px' }}
             title="Synchronize latest Reels from Meta Graph API"
           >
             <RefreshCw size={13} className={isSyncing ? 'animate-spin' : ''} />
@@ -197,9 +171,9 @@ export const Navbar: React.FC<NavbarProps> = ({
 
           {/* Test Simulator Trigger */}
           <button
+            type="button"
             onClick={() => onOpenSimulator()}
             className="btn-secondary"
-            style={{ padding: '7px 12px' }}
             title="Open Offline Event Simulator"
           >
             <Terminal size={14} color="#60a5fa" />
@@ -208,9 +182,10 @@ export const Navbar: React.FC<NavbarProps> = ({
 
           {/* Settings */}
           <button
+            type="button"
             onClick={onOpenSettings}
-            className="btn-outline"
-            style={{ padding: 7 }}
+            className="btn-icon"
+            style={{ width: 34, height: 34 }}
             title="Meta Graph API & Webhook Settings"
           >
             <Settings size={15} />

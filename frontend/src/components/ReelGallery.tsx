@@ -47,12 +47,12 @@ export const ReelGallery: React.FC<ReelGalleryProps> = ({
   ];
 
   return (
-    <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
+    <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       {/* Unified Filter & Search Toolbar */}
       <div
         className="surface-card"
         style={{
-          padding: '14px 18px',
+          padding: '12px 18px',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
@@ -72,10 +72,10 @@ export const ReelGallery: React.FC<ReelGalleryProps> = ({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="input-text"
-              style={{ paddingLeft: 34, paddingBlock: 7 }}
+              style={{ paddingLeft: 34 }}
             />
           </div>
-          <span className="tabular-nums" style={{ fontSize: '0.76rem', color: 'var(--text-tertiary)' }}>
+          <span className="tabular-nums" style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)' }}>
             {filteredMedia.length} of {media.length} items
           </span>
         </div>
@@ -86,7 +86,6 @@ export const ReelGallery: React.FC<ReelGalleryProps> = ({
               key={f.id}
               onClick={() => setStatusFilter(f.id)}
               className={`segmented-item ${statusFilter === f.id ? 'active' : ''}`}
-              style={{ padding: '5px 12px', fontSize: '0.78rem' }}
             >
               {f.label}
             </button>
@@ -101,55 +100,42 @@ export const ReelGallery: React.FC<ReelGalleryProps> = ({
             <>
               <div
                 style={{
-                  width: 48,
-                  height: 48,
-                  borderRadius: 12,
-                  background: 'rgba(236, 72, 153, 0.1)',
-                  border: '1px solid rgba(236, 72, 153, 0.3)',
+                  width: 46,
+                  height: 46,
+                  borderRadius: 10,
+                  background: 'var(--brand-subtle)',
+                  border: '1px solid var(--brand-border)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   margin: '0 auto 14px'
                 }}
               >
-                <InstagramIcon size={24} color="#ec4899" />
+                <InstagramIcon size={20} color="#60a5fa" />
               </div>
-              <h3 style={{ fontSize: '1.05rem', fontWeight: 600 }}>No Instagram Account Connected</h3>
-              <p style={{ fontSize: '0.825rem', color: 'var(--text-secondary)', maxWidth: 440, margin: '6px auto 20px' }}>
-                Connect your Instagram Professional account to automatically sync your Reels and configure automated comment triggers.
+              <h3 style={{ fontSize: '1rem', fontWeight: 600 }}>No Instagram Account Connected</h3>
+              <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', maxWidth: 420, margin: '6px auto 18px' }}>
+                Connect your Instagram Professional account to synchronize your Reels and configure automated comment triggers.
               </p>
               {onOpenSettings && (
-                <button
-                  onClick={onOpenSettings}
-                  className="btn-primary"
-                  style={{
-                    background: 'linear-gradient(135deg, #ec4899 0%, #8b5cf6 100%)',
-                    margin: '0 auto',
-                    padding: '8px 18px',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 8,
-                    border: 'none',
-                    boxShadow: '0 2px 10px rgba(236, 72, 153, 0.35)'
-                  }}
-                >
-                  <InstagramIcon size={15} color="#ffffff" />
+                <button onClick={onOpenSettings} className="btn-accent">
+                  <InstagramIcon size={14} color="#ffffff" />
                   <span>Connect Instagram Account</span>
                 </button>
               )}
             </>
           ) : (
             <>
-              <Film size={28} color="var(--text-tertiary)" style={{ marginBottom: 10 }} />
+              <Film size={26} color="var(--text-tertiary)" style={{ marginBottom: 10 }} />
               <h3 style={{ fontSize: '0.95rem', fontWeight: 600 }}>No matching media found</h3>
-              <p style={{ fontSize: '0.8rem', color: 'var(--text-tertiary)', marginTop: 4 }}>
+              <p style={{ fontSize: '0.78rem', color: 'var(--text-tertiary)', marginTop: 4 }}>
                 Try adjusting your search query or status filter.
               </p>
             </>
           )}
         </div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))', gap: 18 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(295px, 1fr))', gap: 16 }}>
           {filteredMedia.map((item) => {
             const hasAuto = item.automation_status === 'ACTIVE' || item.automation_status === 'PAUSED';
 
@@ -164,7 +150,7 @@ export const ReelGallery: React.FC<ReelGalleryProps> = ({
                 }}
               >
                 {/* Media Preview Header */}
-                <div style={{ position: 'relative', height: 200, width: '100%', background: '#0c0c0f', overflow: 'hidden', borderBottom: '1px solid var(--border-subtle)' }}>
+                <div style={{ position: 'relative', height: 196, width: '100%', background: '#0c0c0f', overflow: 'hidden', borderBottom: '1px solid var(--border-subtle)' }}>
                   {item.thumbnail_url ? (
                     <img
                       src={item.thumbnail_url}
@@ -182,7 +168,7 @@ export const ReelGallery: React.FC<ReelGalleryProps> = ({
                         background: 'radial-gradient(circle at center, #18181c 0%, #0c0c0f 100%)'
                       }}
                     >
-                      <Play size={32} color="var(--text-tertiary)" />
+                      <Play size={30} color="var(--text-tertiary)" />
                     </div>
                   )}
 
@@ -204,11 +190,14 @@ export const ReelGallery: React.FC<ReelGalleryProps> = ({
                         backdropFilter: 'blur(8px)',
                         border: '1px solid rgba(255, 255, 255, 0.12)',
                         color: 'var(--text-secondary)',
-                        fontSize: '0.66rem',
+                        fontSize: '0.65rem',
                         fontFamily: 'var(--font-mono)',
                         fontWeight: 600,
-                        padding: '2px 7px',
+                        height: 22,
+                        padding: '0 7px',
                         borderRadius: 5,
+                        display: 'inline-flex',
+                        alignItems: 'center',
                         textTransform: 'uppercase'
                       }}
                     >
@@ -243,7 +232,7 @@ export const ReelGallery: React.FC<ReelGalleryProps> = ({
                       display: 'flex',
                       alignItems: 'center',
                       gap: 6,
-                      fontSize: '0.75rem',
+                      fontSize: '0.74rem',
                       fontWeight: 500,
                       color: 'var(--text-primary)'
                     }}
@@ -262,9 +251,10 @@ export const ReelGallery: React.FC<ReelGalleryProps> = ({
                         position: 'absolute',
                         bottom: 9,
                         right: 12,
-                        background: 'rgba(24, 24, 28, 0.8)',
+                        width: 26,
+                        height: 26,
+                        background: 'rgba(24, 24, 28, 0.82)',
                         border: '1px solid var(--border-default)',
-                        padding: 5,
                         borderRadius: 6,
                         color: 'var(--text-secondary)',
                         display: 'flex',
@@ -279,16 +269,17 @@ export const ReelGallery: React.FC<ReelGalleryProps> = ({
                 </div>
 
                 {/* Card Body */}
-                <div style={{ padding: '15px 16px', display: 'flex', flexDirection: 'column', flex: 1, justifyContent: 'space-between', gap: 14 }}>
+                <div style={{ padding: '14px 16px', display: 'flex', flexDirection: 'column', flex: 1, justifyContent: 'space-between', gap: 14 }}>
                   <div>
                     <div style={{ fontSize: '0.68rem', fontFamily: 'var(--font-mono)', color: 'var(--text-tertiary)', marginBottom: 4 }}>
                       ID #{item.media_id.slice(-8)}
                     </div>
                     <p
                       style={{
-                        fontSize: '0.825rem',
+                        fontSize: '0.8125rem',
                         color: 'var(--text-secondary)',
                         lineHeight: '1.45',
+                        minHeight: '2.35rem',
                         display: '-webkit-box',
                         WebkitLineClamp: 2,
                         WebkitBoxOrient: 'vertical',
@@ -305,7 +296,7 @@ export const ReelGallery: React.FC<ReelGalleryProps> = ({
                     <button
                       onClick={() => onConfigureAutomation(item)}
                       className={hasAuto ? 'btn-secondary' : 'btn-primary'}
-                      style={{ flex: 1, padding: '7px 12px' }}
+                      style={{ flex: 1 }}
                     >
                       {hasAuto ? <Zap size={13} color="#60a5fa" /> : <Plus size={14} />}
                       <span>{hasAuto ? 'Configure Rule' : 'Attach Automation'}</span>
@@ -313,11 +304,11 @@ export const ReelGallery: React.FC<ReelGalleryProps> = ({
 
                     <button
                       onClick={() => onOpenSimulator(item.media_id)}
-                      className="btn-outline"
-                      style={{ padding: '7px 9px' }}
+                      className="btn-icon"
+                      style={{ width: 34, height: 34 }}
                       title="Simulate comment event on this Reel"
                     >
-                      <Terminal size={14} color="var(--text-secondary)" />
+                      <Terminal size={14} />
                     </button>
                   </div>
                 </div>

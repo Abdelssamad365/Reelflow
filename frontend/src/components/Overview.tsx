@@ -44,21 +44,21 @@ export const Overview: React.FC<OverviewProps> = ({
       value: commentsReceived,
       icon: MessageSquare,
       accent: false,
-      sub: 'Total webhook events processed'
+      sub: 'Webhook events processed'
     },
     {
       title: 'Trigger Match Rate',
       value: `${metrics?.match_rate_percentage ?? 0}%`,
       icon: TrendingUp,
       accent: true,
-      sub: `${commentsMatched} comments matched rules`
+      sub: `${commentsMatched} matched rules`
     },
     {
       title: 'Public Replies',
       value: publicReplies,
       icon: CheckCircle2,
       accent: false,
-      sub: 'Automated thread responses'
+      sub: 'Thread responses sent'
     },
     {
       title: 'Direct Messages',
@@ -72,14 +72,14 @@ export const Overview: React.FC<OverviewProps> = ({
       value: resourcesDelivered,
       icon: Link2,
       accent: false,
-      sub: 'Verified link & PDF conversions'
+      sub: 'Verified link conversions'
     },
     {
       title: 'Active Automations',
       value: metrics?.active_automations_count ?? 0,
       icon: Zap,
       accent: false,
-      sub: `Across ${metrics?.total_reels_count ?? 0} synced media items`
+      sub: `Across ${metrics?.total_reels_count ?? 0} synced Reels`
     },
   ];
 
@@ -93,26 +93,26 @@ export const Overview: React.FC<OverviewProps> = ({
   ];
 
   return (
-    <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
+    <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       {/* Executive System Status Banner */}
       <div
         className="surface-card"
         style={{
-          padding: '22px 24px',
+          padding: '20px 22px',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
           flexWrap: 'wrap',
-          gap: 20,
+          gap: 18,
           background: 'linear-gradient(180deg, rgba(24, 24, 28, 0.9) 0%, rgba(17, 17, 20, 0.95) 100%)',
           borderColor: 'var(--border-default)'
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 15 }}>
           <div
             style={{
-              width: 46,
-              height: 46,
+              width: 44,
+              height: 44,
               borderRadius: 10,
               background: 'var(--brand-subtle)',
               border: '1px solid var(--brand-border)',
@@ -122,11 +122,11 @@ export const Overview: React.FC<OverviewProps> = ({
               flexShrink: 0
             }}
           >
-            <ShieldCheck size={22} color="#60a5fa" />
+            <ShieldCheck size={21} color="#60a5fa" />
           </div>
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-              <h1 style={{ fontSize: '1.15rem', fontWeight: 700 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <h1 style={{ fontSize: '1.1rem', fontWeight: 700 }}>
                 {account ? `@${account.username}` : 'Instagram Business Engine'}
               </h1>
               <span className="badge badge-active">
@@ -137,31 +137,15 @@ export const Overview: React.FC<OverviewProps> = ({
                 Webhook Listener Active
               </span>
             </div>
-            <p style={{ fontSize: '0.825rem', color: 'var(--text-secondary)', marginTop: 4 }}>
+            <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: 4 }}>
               Per-Reel keyword evaluation, public thread replies, and compliant DM resource delivery are operational.
             </p>
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
           {!account && onOpenSettings && (
-            <button
-              onClick={onOpenSettings}
-              style={{
-                padding: '7px 14px',
-                fontSize: '0.8rem',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 7,
-                background: 'linear-gradient(135deg, #ec4899 0%, #8b5cf6 100%)',
-                color: '#ffffff',
-                border: 'none',
-                borderRadius: 7,
-                fontWeight: 600,
-                cursor: 'pointer',
-                boxShadow: '0 2px 10px rgba(236, 72, 153, 0.35)'
-              }}
-            >
+            <button onClick={onOpenSettings} className="btn-accent">
               <InstagramIcon size={14} color="#ffffff" />
               <span>Connect Instagram</span>
             </button>
@@ -178,8 +162,8 @@ export const Overview: React.FC<OverviewProps> = ({
         </div>
       </div>
 
-      {/* KPI Telemetry Grid */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(205px, 1fr))', gap: 14 }}>
+      {/* 6-Column Aligned KPI Telemetry Grid */}
+      <div className="kpi-bento-grid">
         {cards.map((c, i) => {
           const Icon = c.icon;
           return (
@@ -187,7 +171,7 @@ export const Overview: React.FC<OverviewProps> = ({
               key={i}
               className="surface-card"
               style={{
-                padding: '18px 20px',
+                padding: '16px 18px',
                 display: 'flex',
                 flexDirection: 'column',
                 justifyContent: 'space-between',
@@ -195,40 +179,41 @@ export const Overview: React.FC<OverviewProps> = ({
                 borderColor: c.accent ? 'var(--brand-border)' : 'var(--border-subtle)'
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <span style={{ fontSize: '0.78rem', fontWeight: 500, color: 'var(--text-secondary)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                <span style={{ fontSize: '0.75rem', fontWeight: 500, color: 'var(--text-secondary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {c.title}
                 </span>
                 <div
                   style={{
-                    width: 30,
-                    height: 30,
+                    width: 28,
+                    height: 28,
                     borderRadius: 7,
                     background: c.accent ? 'var(--brand-subtle)' : 'rgba(255, 255, 255, 0.035)',
                     border: `1px solid ${c.accent ? 'var(--brand-border)' : 'var(--border-subtle)'}`,
                     display: 'flex',
                     alignItems: 'center',
-                    justifyContent: 'center'
+                    justifyContent: 'center',
+                    flexShrink: 0
                   }}
                 >
-                  <Icon size={15} color={c.accent ? '#60a5fa' : '#a1a1aa'} />
+                  <Icon size={14} color={c.accent ? '#60a5fa' : '#a1a1aa'} />
                 </div>
               </div>
               <div>
                 <div
                   className="tabular-nums"
                   style={{
-                    fontSize: '1.8rem',
+                    fontSize: '1.65rem',
                     fontWeight: 700,
                     letterSpacing: '-0.03em',
                     color: 'var(--text-primary)',
-                    lineHeight: 1.15,
+                    lineHeight: 1.1,
                     fontFamily: 'var(--font-display)'
                   }}
                 >
                   {c.value}
                 </div>
-                <div style={{ fontSize: '0.73rem', color: 'var(--text-tertiary)', marginTop: 6 }}>
+                <div style={{ fontSize: '0.71rem', color: 'var(--text-tertiary)', marginTop: 6, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {c.sub}
                 </div>
               </div>
@@ -237,8 +222,8 @@ export const Overview: React.FC<OverviewProps> = ({
         })}
       </div>
 
-      {/* Pipeline Conversion Funnel Strip */}
-      <div className="surface-card" style={{ padding: '18px 22px' }}>
+      {/* 5-Column Pipeline Conversion Funnel Strip */}
+      <div className="surface-card" style={{ padding: '16px 22px' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <Activity size={15} color="#60a5fa" />
@@ -246,19 +231,19 @@ export const Overview: React.FC<OverviewProps> = ({
               Automation Conversion Pipeline
             </span>
           </div>
-          <span style={{ fontSize: '0.73rem', color: 'var(--text-tertiary)', fontFamily: 'var(--font-mono)' }}>
+          <span style={{ fontSize: '0.7rem', color: 'var(--text-tertiary)', fontFamily: 'var(--font-mono)' }}>
             END-TO-END TELEMETRY
           </span>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 16 }}>
+        <div className="funnel-grid">
           {funnelSteps.map((step, idx) => (
-            <div key={idx} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
+            <div key={idx} style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
+              <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 6 }}>
+                <span style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
                   {idx + 1}. {step.label}
                 </span>
-                <span className="tabular-nums" style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-primary)', fontFamily: 'var(--font-mono)' }}>
+                <span className="tabular-nums" style={{ fontSize: '0.76rem', fontWeight: 600, color: 'var(--text-primary)', fontFamily: 'var(--font-mono)' }}>
                   {step.count}
                 </span>
               </div>
@@ -282,7 +267,7 @@ export const Overview: React.FC<OverviewProps> = ({
       <div className="surface-card" style={{ overflow: 'hidden' }}>
         <div
           style={{
-            padding: '18px 22px',
+            padding: '16px 22px',
             borderBottom: '1px solid var(--border-subtle)',
             display: 'flex',
             alignItems: 'center',
@@ -290,8 +275,8 @@ export const Overview: React.FC<OverviewProps> = ({
           }}
         >
           <div>
-            <h2 style={{ fontSize: '0.95rem', fontWeight: 600 }}>Recent Execution Telemetry</h2>
-            <p style={{ fontSize: '0.76rem', color: 'var(--text-tertiary)', marginTop: 2 }}>
+            <h2 style={{ fontSize: '0.92rem', fontWeight: 600 }}>Recent Execution Telemetry</h2>
+            <p style={{ fontSize: '0.74rem', color: 'var(--text-tertiary)', marginTop: 2 }}>
               Latest incoming comment triggers and automated dispatch outcomes
             </p>
           </div>
@@ -302,16 +287,16 @@ export const Overview: React.FC<OverviewProps> = ({
         </div>
 
         {recentActivity.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: '44px 24px', color: 'var(--text-secondary)' }}>
-            <p style={{ fontSize: '0.875rem', fontWeight: 500, color: 'var(--text-primary)' }}>
+          <div style={{ textAlign: 'center', padding: '40px 24px', color: 'var(--text-secondary)' }}>
+            <p style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary)' }}>
               No comment executions recorded yet
             </p>
-            <p style={{ fontSize: '0.78rem', color: 'var(--text-tertiary)', marginTop: 4, maxWidth: 420, marginInline: 'auto' }}>
+            <p style={{ fontSize: '0.76rem', color: 'var(--text-tertiary)', marginTop: 4, maxWidth: 420, marginInline: 'auto' }}>
               Launch the offline <strong>Event Simulator</strong> to test keyword matching, public replies, and DM delivery against your rules.
             </p>
           </div>
         ) : (
-          <div style={{ overflowX: 'auto' }}>
+          <div>
             <table className="data-table">
               <thead>
                 <tr>
@@ -326,7 +311,7 @@ export const Overview: React.FC<OverviewProps> = ({
               <tbody>
                 {recentActivity.slice(0, 6).map((item) => (
                   <tr key={item.id}>
-                    <td className="tabular-nums" style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', color: 'var(--text-tertiary)' }}>
+                    <td className="tabular-nums" style={{ fontFamily: 'var(--font-mono)', fontSize: '0.74rem', color: 'var(--text-tertiary)' }}>
                       {new Date(item.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
                     </td>
                     <td style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
@@ -378,7 +363,7 @@ export const Overview: React.FC<OverviewProps> = ({
                           </span>
                         )}
                         {!item.public_reply_sent && !item.dm_sent && !item.resource_delivered && (
-                          <span style={{ fontSize: '0.73rem', color: 'var(--text-tertiary)' }}>No actions</span>
+                          <span style={{ fontSize: '0.72rem', color: 'var(--text-tertiary)' }}>No actions</span>
                         )}
                       </div>
                     </td>

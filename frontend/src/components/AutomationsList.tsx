@@ -45,12 +45,12 @@ export const AutomationsList: React.FC<AutomationsListProps> = ({
   const activeCount = automations.filter((a) => a.status === 'ACTIVE').length;
 
   return (
-    <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+    <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
       {/* Executive Header Bar */}
       <div
         className="surface-card"
         style={{
-          padding: '18px 22px',
+          padding: '16px 20px',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
@@ -60,61 +60,48 @@ export const AutomationsList: React.FC<AutomationsListProps> = ({
       >
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <h2 style={{ fontSize: '1.05rem', fontWeight: 700 }}>Automation Rule Registry</h2>
+            <h2 style={{ fontSize: '1.02rem', fontWeight: 700 }}>Automation Rule Registry</h2>
             <span className="badge badge-none tabular-nums">
               {activeCount} Active / {automations.length} Total
             </span>
           </div>
-          <p style={{ fontSize: '0.78rem', color: 'var(--text-tertiary)', marginTop: 3 }}>
+          <p style={{ fontSize: '0.76rem', color: 'var(--text-tertiary)', marginTop: 3 }}>
             Manage per-Reel keyword matchers, public replies, follower gates, and direct message asset flows.
           </p>
         </div>
 
         <button onClick={onCreateNew} className="btn-primary">
-          <Plus size={15} />
+          <Plus size={14} />
           <span>New Automation Rule</span>
         </button>
       </div>
 
       {automations.length === 0 ? (
-        <div className="surface-card" style={{ padding: 52, textAlign: 'center' }}>
+        <div className="surface-card" style={{ padding: 48, textAlign: 'center' }}>
           {!account ? (
             <>
               <div
                 style={{
-                  width: 48,
-                  height: 48,
-                  borderRadius: 12,
-                  background: 'rgba(236, 72, 153, 0.1)',
-                  border: '1px solid rgba(236, 72, 153, 0.3)',
+                  width: 46,
+                  height: 46,
+                  borderRadius: 10,
+                  background: 'var(--brand-subtle)',
+                  border: '1px solid var(--brand-border)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   margin: '0 auto 14px'
                 }}
               >
-                <InstagramIcon size={24} color="#ec4899" />
+                <InstagramIcon size={20} color="#60a5fa" />
               </div>
               <h3 style={{ fontSize: '1rem', fontWeight: 600, marginBottom: 6 }}>No Instagram Account Connected</h3>
-              <p style={{ fontSize: '0.825rem', color: 'var(--text-secondary)', maxWidth: 440, margin: '0 auto 20px' }}>
+              <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', maxWidth: 420, margin: '0 auto 18px' }}>
                 Connect your Instagram Professional account to create rules that automatically reply to comments and dispatch DMs.
               </p>
               {onOpenSettings && (
-                <button
-                  onClick={onOpenSettings}
-                  className="btn-primary"
-                  style={{
-                    background: 'linear-gradient(135deg, #ec4899 0%, #8b5cf6 100%)',
-                    margin: '0 auto',
-                    padding: '8px 18px',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 8,
-                    border: 'none',
-                    boxShadow: '0 2px 10px rgba(236, 72, 153, 0.35)'
-                  }}
-                >
-                  <InstagramIcon size={15} color="#ffffff" />
+                <button onClick={onOpenSettings} className="btn-accent">
+                  <InstagramIcon size={14} color="#ffffff" />
                   <span>Connect Instagram</span>
                 </button>
               )}
@@ -137,18 +124,18 @@ export const AutomationsList: React.FC<AutomationsListProps> = ({
                 <Zap size={20} color="#60a5fa" />
               </div>
               <h3 style={{ fontSize: '1rem', fontWeight: 600, marginBottom: 6 }}>No automation rules configured</h3>
-              <p style={{ fontSize: '0.825rem', color: 'var(--text-secondary)', maxWidth: 440, margin: '0 auto 20px' }}>
+              <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', maxWidth: 420, margin: '0 auto 18px' }}>
                 Attach a rule to any synchronized Reel to automatically reply to comments, verify follower eligibility, and dispatch resources via DM.
               </p>
               <button onClick={onCreateNew} className="btn-primary">
-                <Plus size={15} />
+                <Plus size={14} />
                 <span>Create First Rule</span>
               </button>
             </>
           )}
         </div>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {automations.map((auto) => {
             const linkedMedia = getMediaForAuto(auto.media_id);
             const isActive = auto.status === 'ACTIVE';
@@ -156,25 +143,20 @@ export const AutomationsList: React.FC<AutomationsListProps> = ({
             return (
               <div
                 key={auto.id}
-                className="surface-card-interactive"
+                className="surface-card-interactive rule-row-grid"
                 style={{
-                  padding: '16px 20px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  flexWrap: 'wrap',
-                  gap: 18
+                  padding: '14px 18px'
                 }}
               >
                 {/* Zone 1: Rule Identity & Target Media */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 260, flex: 1.5 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 13, minWidth: 0 }}>
                   {linkedMedia?.thumbnail_url ? (
                     <img
                       src={linkedMedia.thumbnail_url}
                       alt="Reel"
                       style={{
-                        width: 48,
-                        height: 48,
+                        width: 44,
+                        height: 44,
                         borderRadius: 8,
                         objectFit: 'cover',
                         border: '1px solid var(--border-default)',
@@ -184,8 +166,8 @@ export const AutomationsList: React.FC<AutomationsListProps> = ({
                   ) : (
                     <div
                       style={{
-                        width: 48,
-                        height: 48,
+                        width: 44,
+                        height: 44,
                         borderRadius: 8,
                         background: 'rgba(255, 255, 255, 0.03)',
                         display: 'flex',
@@ -195,13 +177,22 @@ export const AutomationsList: React.FC<AutomationsListProps> = ({
                         flexShrink: 0
                       }}
                     >
-                      <Zap size={18} color="#60a5fa" />
+                      <Zap size={17} color="#60a5fa" />
                     </div>
                   )}
 
-                  <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                      <h4 style={{ fontSize: '0.925rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <h4
+                        style={{
+                          fontSize: '0.88rem',
+                          fontWeight: 600,
+                          color: 'var(--text-primary)',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap'
+                        }}
+                      >
                         {auto.name}
                       </h4>
                       <span className={`badge ${isActive ? 'badge-active' : 'badge-paused'}`}>
@@ -209,30 +200,30 @@ export const AutomationsList: React.FC<AutomationsListProps> = ({
                       </span>
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4, flexWrap: 'wrap', fontSize: '0.74rem', color: 'var(--text-tertiary)' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginTop: 4, fontSize: '0.72rem', color: 'var(--text-tertiary)' }}>
                       <span style={{ fontFamily: 'var(--font-mono)' }}>
                         {linkedMedia ? `Reel #${linkedMedia.media_id.slice(-6)}` : 'Global Default'}
                       </span>
                       <span>•</span>
                       <span>
-                        Matcher: <strong style={{ color: 'var(--text-secondary)', fontWeight: 500 }}>{auto.trigger_type}</strong>
+                        <strong style={{ color: 'var(--text-secondary)', fontWeight: 500 }}>{auto.trigger_type}</strong>
                       </span>
                     </div>
                   </div>
                 </div>
 
                 {/* Zone 2: Keyword Triggers */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', flex: 1.2, minWidth: 180 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                   {auto.keywords && auto.keywords.length > 0 ? (
                     <>
-                      {auto.keywords.slice(0, 4).map((kw, idx) => (
+                      {auto.keywords.slice(0, 3).map((kw, idx) => (
                         <span key={idx} className="mono-chip">
                           {kw}
                         </span>
                       ))}
-                      {auto.keywords.length > 4 && (
-                        <span style={{ fontSize: '0.72rem', color: 'var(--text-tertiary)', fontFamily: 'var(--font-mono)' }}>
-                          +{auto.keywords.length - 4}
+                      {auto.keywords.length > 3 && (
+                        <span style={{ fontSize: '0.7rem', color: 'var(--text-tertiary)', fontFamily: 'var(--font-mono)' }}>
+                          +{auto.keywords.length - 3}
                         </span>
                       )}
                     </>
@@ -244,24 +235,24 @@ export const AutomationsList: React.FC<AutomationsListProps> = ({
                 </div>
 
                 {/* Zone 3: Execution Pipeline Stages */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', flex: 1.4 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
                   <span className={`pipeline-pill ${auto.public_reply_enabled ? 'enabled' : ''}`}>
-                    <CheckCircle2 size={12} />
+                    <CheckCircle2 size={11} />
                     Reply
                   </span>
-                  <ArrowRight size={11} color="var(--text-tertiary)" />
+                  <ArrowRight size={10} color="var(--text-tertiary)" />
                   <span className={`pipeline-pill ${auto.follower_gate_policy !== 'SKIP' ? 'enabled' : ''}`}>
-                    <ShieldCheck size={12} />
-                    {auto.follower_gate_policy === 'SKIP' ? 'No Gate' : 'Follow Gate'}
+                    <ShieldCheck size={11} />
+                    {auto.follower_gate_policy === 'SKIP' ? 'No Gate' : 'Gate'}
                   </span>
-                  <ArrowRight size={11} color="var(--text-tertiary)" />
+                  <ArrowRight size={10} color="var(--text-tertiary)" />
                   <span className={`pipeline-pill ${auto.dm_flow_enabled ? 'enabled' : ''}`}>
-                    <Send size={12} />
+                    <Send size={11} />
                     DM
                   </span>
                   {auto.resources && auto.resources.length > 0 && (
                     <>
-                      <ArrowRight size={11} color="var(--text-tertiary)" />
+                      <ArrowRight size={10} color="var(--text-tertiary)" />
                       <span
                         className="pipeline-pill"
                         style={{
@@ -270,16 +261,16 @@ export const AutomationsList: React.FC<AutomationsListProps> = ({
                           borderColor: 'var(--status-success-border)'
                         }}
                       >
-                        <Link2 size={12} />
-                        {auto.resources.length} Asset
+                        <Link2 size={11} />
+                        Asset
                       </span>
                     </>
                   )}
                 </div>
 
                 {/* Zone 4: Status Switch & Action Controls */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 7, paddingRight: 6, borderRight: '1px solid var(--border-subtle)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, justifySelf: 'end' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', paddingRight: 8, marginRight: 2, borderRight: '1px solid var(--border-subtle)' }}>
                     <button
                       type="button"
                       role="switch"
@@ -294,18 +285,16 @@ export const AutomationsList: React.FC<AutomationsListProps> = ({
 
                   <button
                     onClick={() => onOpenSimulator(auto.media_id)}
-                    className="btn-outline"
+                    className="btn-icon"
                     title="Simulate Comment on this Rule"
-                    style={{ padding: 7 }}
                   >
                     <Terminal size={14} />
                   </button>
 
                   <button
                     onClick={() => onEdit(auto)}
-                    className="btn-outline"
+                    className="btn-icon"
                     title="Edit Rule Configuration"
-                    style={{ padding: 7 }}
                   >
                     <Edit2 size={14} />
                   </button>
@@ -313,8 +302,8 @@ export const AutomationsList: React.FC<AutomationsListProps> = ({
                   <button
                     onClick={() => onDelete(auto.id)}
                     className="btn-danger-ghost"
+                    style={{ width: 32, padding: 0 }}
                     title="Delete Rule"
-                    style={{ padding: 7 }}
                   >
                     <Trash2 size={14} />
                   </button>

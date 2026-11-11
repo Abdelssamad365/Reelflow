@@ -33,12 +33,12 @@ export const ActivityLogs: React.FC<ActivityLogsProps> = ({ logs, onRefresh }) =
   const statuses = ['ALL', 'SUCCESS', 'PARTIAL', 'FAILED', 'SKIPPED'];
 
   return (
-    <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+    <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
       {/* Telemetry Filter Toolbar */}
       <div
         className="surface-card"
         style={{
-          padding: '14px 18px',
+          padding: '12px 18px',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
@@ -58,10 +58,10 @@ export const ActivityLogs: React.FC<ActivityLogsProps> = ({ logs, onRefresh }) =
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="input-text"
-              style={{ paddingLeft: 34, paddingBlock: 7 }}
+              style={{ paddingLeft: 34 }}
             />
           </div>
-          <span className="tabular-nums" style={{ fontSize: '0.76rem', color: 'var(--text-tertiary)' }}>
+          <span className="tabular-nums" style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)' }}>
             {filtered.length} events
           </span>
         </div>
@@ -73,14 +73,13 @@ export const ActivityLogs: React.FC<ActivityLogsProps> = ({ logs, onRefresh }) =
                 key={st}
                 onClick={() => setStatusFilter(st)}
                 className={`segmented-item ${statusFilter === st ? 'active' : ''}`}
-                style={{ padding: '5px 11px', fontSize: '0.75rem' }}
               >
                 {st}
               </button>
             ))}
           </div>
 
-          <button onClick={onRefresh} className="btn-outline" style={{ padding: '7px 10px' }} title="Refresh execution logs">
+          <button onClick={onRefresh} className="btn-outline" style={{ height: 36 }} title="Refresh execution logs">
             <RefreshCw size={13} />
             <span>Refresh</span>
           </button>
@@ -89,7 +88,7 @@ export const ActivityLogs: React.FC<ActivityLogsProps> = ({ logs, onRefresh }) =
 
       {/* Telemetry Data Table */}
       <div className="surface-card" style={{ overflow: 'hidden' }}>
-        <div style={{ overflowX: 'auto' }}>
+        <div>
           <table className="data-table">
             <thead>
               <tr>
@@ -172,7 +171,7 @@ export const ActivityLogs: React.FC<ActivityLogsProps> = ({ logs, onRefresh }) =
                       <button
                         onClick={() => setSelectedLog(item)}
                         className="btn-outline"
-                        style={{ padding: '4px 9px', fontSize: '0.74rem' }}
+                        style={{ height: 28, padding: '0 9px', fontSize: '0.73rem' }}
                       >
                         <Eye size={12} />
                         <span>Inspect</span>
@@ -186,7 +185,7 @@ export const ActivityLogs: React.FC<ActivityLogsProps> = ({ logs, onRefresh }) =
         </div>
       </div>
 
-      {/* Execution Trace Inspector Modal */}
+      {/* Execution Trace Inspector Popup Card */}
       {selectedLog && (
         <div className="modal-overlay" onClick={() => setSelectedLog(null)}>
           <div
@@ -195,74 +194,75 @@ export const ActivityLogs: React.FC<ActivityLogsProps> = ({ logs, onRefresh }) =
             onClick={(e) => e.stopPropagation()}
           >
             <div className="modal-header">
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
                 <div
                   style={{
-                    width: 32,
-                    height: 32,
+                    width: 34,
+                    height: 34,
                     borderRadius: 8,
                     background: 'var(--brand-subtle)',
                     border: '1px solid var(--brand-border)',
                     display: 'flex',
                     alignItems: 'center',
-                    justifyContent: 'center'
+                    justifyContent: 'center',
+                    flexShrink: 0
                   }}
                 >
                   <Terminal size={15} color="#60a5fa" />
                 </div>
                 <div>
-                  <h3 style={{ fontSize: '0.95rem', fontWeight: 600 }}>Execution Trace Inspector</h3>
+                  <h3 style={{ fontSize: '0.96rem', fontWeight: 700 }}>Execution Trace Inspector</h3>
                   <p style={{ fontSize: '0.72rem', color: 'var(--text-tertiary)', fontFamily: 'var(--font-mono)' }}>
                     TRACE #{selectedLog.id.slice(0, 12)}
                   </p>
                 </div>
               </div>
-              <button onClick={() => setSelectedLog(null)} className="btn-outline" style={{ padding: 6 }}>
+              <button onClick={() => setSelectedLog(null)} className="btn-icon" title="Close Inspector">
                 <X size={15} />
               </button>
             </div>
 
-            <div style={{ padding: 22, display: 'flex', flexDirection: 'column', gap: 14, fontSize: '0.825rem' }}>
+            <div className="modal-body" style={{ fontSize: '0.8125rem' }}>
               <div
                 style={{
                   display: 'grid',
                   gridTemplateColumns: '1fr 1fr',
-                  gap: 10,
-                  padding: 14,
+                  gap: 12,
+                  padding: '14px 16px',
                   borderRadius: 10,
                   background: '#0c0c0f',
                   border: '1px solid var(--border-subtle)'
                 }}
               >
                 <div>
-                  <div style={{ fontSize: '0.68rem', color: 'var(--text-tertiary)', textTransform: 'uppercase', fontWeight: 600 }}>
+                  <div style={{ fontSize: '0.67rem', color: 'var(--text-tertiary)', textTransform: 'uppercase', fontWeight: 600 }}>
                     Execution ID
                   </div>
-                  <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.76rem', color: 'var(--text-primary)', marginTop: 2 }}>
+                  <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', color: 'var(--text-primary)', marginTop: 3 }}>
                     {selectedLog.id}
                   </div>
                 </div>
                 <div>
-                  <div style={{ fontSize: '0.68rem', color: 'var(--text-tertiary)', textTransform: 'uppercase', fontWeight: 600 }}>
+                  <div style={{ fontSize: '0.67rem', color: 'var(--text-tertiary)', textTransform: 'uppercase', fontWeight: 600 }}>
                     Target Media ID
                   </div>
-                  <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.76rem', color: 'var(--text-primary)', marginTop: 2 }}>
+                  <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', color: 'var(--text-primary)', marginTop: 3 }}>
                     {selectedLog.media_id}
                   </div>
                 </div>
                 <div>
-                  <div style={{ fontSize: '0.68rem', color: 'var(--text-tertiary)', textTransform: 'uppercase', fontWeight: 600 }}>
+                  <div style={{ fontSize: '0.67rem', color: 'var(--text-tertiary)', textTransform: 'uppercase', fontWeight: 600 }}>
                     Comment ID
                   </div>
-                  <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.76rem', color: 'var(--text-secondary)', marginTop: 2 }}>
+                  <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: 3 }}>
                     {selectedLog.comment_id}
                   </div>
                 </div>
                 <div>
-                  <div style={{ fontSize: '0.68rem', color: 'var(--text-tertiary)', textTransform: 'uppercase', fontWeight: 600 }}>
+                  <div style={{ fontSize: '0.67rem', color: 'var(--text-tertiary)', textTransform: 'uppercase', fontWeight: 600 }}>
                     Follower Gate Status
                   </div>
-                  <div style={{ marginTop: 3 }}>
+                  <div style={{ marginTop: 4 }}>
                     <span className="badge badge-brand">{selectedLog.eligibility_status}</span>
                   </div>
                 </div>
@@ -270,7 +270,7 @@ export const ActivityLogs: React.FC<ActivityLogsProps> = ({ logs, onRefresh }) =
 
               {/* Actions Succeeded */}
               <div>
-                <div style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-tertiary)', textTransform: 'uppercase', marginBottom: 6 }}>
+                <div style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-tertiary)', textTransform: 'uppercase', marginBottom: 6 }}>
                   Completed Pipeline Steps
                 </div>
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -282,7 +282,7 @@ export const ActivityLogs: React.FC<ActivityLogsProps> = ({ logs, onRefresh }) =
                       </span>
                     ))
                   ) : (
-                    <span style={{ fontSize: '0.78rem', color: 'var(--text-tertiary)' }}>No pipeline actions executed</span>
+                    <span style={{ fontSize: '0.76rem', color: 'var(--text-tertiary)' }}>No pipeline actions executed</span>
                   )}
                 </div>
               </div>
@@ -290,7 +290,7 @@ export const ActivityLogs: React.FC<ActivityLogsProps> = ({ logs, onRefresh }) =
               {selectedLog.error_summary && (
                 <div
                   style={{
-                    padding: 12,
+                    padding: '10px 12px',
                     borderRadius: 8,
                     background: 'var(--status-danger-bg)',
                     border: '1px solid var(--status-danger-border)',
@@ -298,7 +298,7 @@ export const ActivityLogs: React.FC<ActivityLogsProps> = ({ logs, onRefresh }) =
                     display: 'flex',
                     alignItems: 'flex-start',
                     gap: 8,
-                    fontSize: '0.8rem'
+                    fontSize: '0.78rem'
                   }}
                 >
                   <AlertCircle size={15} style={{ flexShrink: 0, marginTop: 2 }} />
@@ -309,17 +309,17 @@ export const ActivityLogs: React.FC<ActivityLogsProps> = ({ logs, onRefresh }) =
               )}
 
               <div>
-                <div style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-tertiary)', textTransform: 'uppercase', marginBottom: 6 }}>
+                <div style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-tertiary)', textTransform: 'uppercase', marginBottom: 6 }}>
                   Raw Webhook Comment Payload
                 </div>
                 <div
                   style={{
-                    padding: '12px 14px',
+                    padding: '11px 14px',
                     borderRadius: 8,
                     background: '#09090b',
                     border: '1px solid var(--border-default)',
                     fontFamily: 'var(--font-mono)',
-                    fontSize: '0.78rem',
+                    fontSize: '0.76rem',
                     color: 'var(--text-primary)'
                   }}
                 >
@@ -328,7 +328,10 @@ export const ActivityLogs: React.FC<ActivityLogsProps> = ({ logs, onRefresh }) =
               </div>
             </div>
 
-            <div className="modal-footer" style={{ justifyContent: 'flex-end' }}>
+            <div className="modal-footer">
+              <span style={{ fontSize: '0.7rem', color: 'var(--text-tertiary)', fontFamily: 'var(--font-mono)' }}>
+                WEBHOOK TELEMETRY RECORD
+              </span>
               <button onClick={() => setSelectedLog(null)} className="btn-secondary">
                 Close Inspector
               </button>
