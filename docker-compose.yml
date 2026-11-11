@@ -1,0 +1,29 @@
+version: '3.8'
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      - PORT=8000
+      - DEBUG=false
+      - DATABASE_URL=sqlite:///./reelflow.db
+      - TOKEN_ENCRYPTION_KEY=${TOKEN_ENCRYPTION_KEY:-W3uJ4aQ0xV4nZ_zQe6Z3m7U2l1p8A9y0c7D6f5g4h3I=}
+      - META_APP_ID=${META_APP_ID:-}
+      - META_APP_SECRET=${META_APP_SECRET:-}
+      - META_WEBHOOK_VERIFY_TOKEN=${META_WEBHOOK_VERIFY_TOKEN:-reelflow_verify_token_secure_123}
+      - MOCK_META_API=${MOCK_META_API:-true}
+    volumes:
+      - ./backend/reelflow.db:/app/reelflow.db
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "5173:80"
+    depends_on:
+      - backend
