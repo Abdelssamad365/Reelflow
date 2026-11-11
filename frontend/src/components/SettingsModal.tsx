@@ -230,7 +230,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     <div className="modal-overlay" onClick={onClose}>
       <div
         className="modal-surface animate-fade-in"
-        style={{ width: '100%', maxWidth: 680, maxHeight: '92vh', overflowY: 'auto' }}
+        style={{ width: '100%', maxWidth: 680, maxHeight: '92vh' }}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -308,7 +308,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         </div>
 
         {/* Body Content */}
-        <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+        <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 18, overflowY: 'auto' }}>
           {/* STEP 1: PREREQUISITES & APP MODE */}
           {step === 1 && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -437,18 +437,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </ul>
                 </div>
               </div>
-
-              <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-                <button
-                  type="button"
-                  onClick={() => setStep(2)}
-                  className="btn-primary"
-                  style={{ display: 'flex', alignItems: 'center', gap: 6 }}
-                >
-                  <span>Next: Connect 60-Day Token</span>
-                  <ArrowRight size={14} />
-                </button>
-              </div>
             </div>
           )}
 
@@ -572,21 +560,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       </button>
                     </div>
                   )}
-
-                  <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-                    <button
-                      type="button"
-                      onClick={() => setStep(3)}
-                      className="btn-primary"
-                      style={{ display: 'flex', alignItems: 'center', gap: 6 }}
-                    >
-                      <span>Next: Webhook &amp; Security</span>
-                      <ArrowRight size={14} />
-                    </button>
-                  </div>
                 </div>
               ) : (
-                <form onSubmit={handleConnectToken} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                <form id="connect-token-form" onSubmit={handleConnectToken} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
                   <div
                     style={{
                       padding: '12px 14px',
@@ -770,31 +746,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         </div>
                       </div>
                     )}
-                  </div>
-
-                  <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
-                    {account && showReconnectForm && (
-                      <button
-                        type="button"
-                        onClick={() => setShowReconnectForm(false)}
-                        className="btn-outline"
-                      >
-                        Cancel
-                      </button>
-                    )}
-                    <button
-                      type="submit"
-                      disabled={isConnecting}
-                      className="btn-primary"
-                      style={{
-                        padding: '9px 18px',
-                        background: 'linear-gradient(135deg, #ec4899 0%, #8b5cf6 100%)',
-                        border: 'none',
-                        fontWeight: 600
-                      }}
-                    >
-                      {isConnecting ? 'Verifying & Upgrading Token...' : 'Verify & Connect Instagram'}
-                    </button>
                   </div>
                 </form>
               )}
@@ -1022,12 +973,98 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
         {/* Footer */}
         <div className="modal-footer" style={{ justifyContent: 'space-between' }}>
-          <div style={{ fontSize: '0.73rem', color: 'var(--text-tertiary)' }}>
-            Step {step} of 3
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            {step > 1 && (
+              <button
+                type="button"
+                onClick={() => setStep((step - 1) as 1 | 2)}
+                className="btn-outline"
+              >
+                &larr; Back
+              </button>
+            )}
+            <span style={{ fontSize: '0.73rem', color: 'var(--text-tertiary)' }}>
+              Step {step} of 3
+            </span>
           </div>
-          <button onClick={onClose} className="btn-primary">
-            Done
-          </button>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            {step === 1 && (
+              <>
+                <button type="button" onClick={onClose} className="btn-outline">
+                  Close
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStep(2)}
+                  className="btn-primary"
+                >
+                  <span>Next: Connect 60-Day Token</span>
+                  <ArrowRight size={14} />
+                </button>
+              </>
+            )}
+
+            {step === 2 && (
+              <>
+                {account && !showReconnectForm ? (
+                  <>
+                    <button type="button" onClick={onClose} className="btn-outline">
+                      Close
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setStep(3)}
+                      className="btn-primary"
+                    >
+                      <span>Next: Webhook &amp; Security</span>
+                      <ArrowRight size={14} />
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    {account && showReconnectForm && (
+                      <button
+                        type="button"
+                        onClick={() => setShowReconnectForm(false)}
+                        className="btn-outline"
+                      >
+                        Cancel
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setStep(3)}
+                      className="btn-outline"
+                    >
+                      <span>Skip to Step 3</span>
+                      <ArrowRight size={13} />
+                    </button>
+                    <button
+                      type="submit"
+                      form="connect-token-form"
+                      disabled={isConnecting}
+                      className="btn-primary"
+                      style={{
+                        background: 'linear-gradient(135deg, #ec4899 0%, #8b5cf6 100%)',
+                        color: '#ffffff',
+                        border: 'none'
+                      }}
+                    >
+                      <span>{isConnecting ? 'Verifying & Upgrading...' : 'Verify & Connect Instagram'}</span>
+                    </button>
+                  </>
+                )}
+              </>
+            )}
+
+            {step === 3 && (
+              <button type="button" onClick={onClose} className="btn-primary">
+                <Check size={14} />
+                <span>Finish Setup</span>
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </div>
