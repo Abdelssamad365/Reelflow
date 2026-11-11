@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { CheckCircle2, X } from 'lucide-react';
+import { CheckCircle2, X, Lock, ShieldCheck, AlertCircle } from 'lucide-react';
 import { Navbar } from './components/Navbar';
 import { Overview } from './components/Overview';
 import { ReelGallery } from './components/ReelGallery';
@@ -8,13 +8,15 @@ import { ActivityLogs } from './components/ActivityLogs';
 import { AutomationBuilder } from './components/AutomationBuilder';
 import { SimulatorModal } from './components/SimulatorModal';
 import { SettingsModal } from './components/SettingsModal';
-import { api } from './services/api';
+import { api, setStoredAdminPassword } from './services/api';
 import {
   InstagramAccount,
   MediaItem,
   Automation,
   OverviewMetrics,
-  ActivityLogItem
+  ActivityLogItem,
+  WebhookStatus,
+  LockStatus
 } from './types';
 
 export const App: React.FC = () => {
@@ -24,8 +26,15 @@ export const App: React.FC = () => {
   const [automations, setAutomations] = useState<Automation[]>([]);
   const [metrics, setMetrics] = useState<OverviewMetrics | null>(null);
   const [activityLogs, setActivityLogs] = useState<ActivityLogItem[]>([]);
+  const [webhookStatus, setWebhookStatus] = useState<WebhookStatus | null>(null);
+  const [lockStatus, setLockStatus] = useState<LockStatus | null>(null);
   const [isSyncing, setIsSyncing] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  // Unlock Screen State
+  const [unlockPasswordInput, setUnlockPasswordInput] = useState('');
+  const [unlockError, setUnlockError] = useState<string | null>(null);
+  const [isUnlocking, setIsUnlocking] = useState(false);
 
   // Modal States
   const [builderOpen, setBuilderOpen] = useState(false);
@@ -36,6 +45,12 @@ export const App: React.FC = () => {
   const [simulatorTargetMediaId, setSimulatorTargetMediaId] = useState<string | undefined>(undefined);
 
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsInitialStep, setSettingsInitialStep] = useState<1 | 2 | 3 | undefined>(undefined);
+
+  const openSettingsAtStep = (step?: 1 | 2 | 3) => {
+    setSettingsInitialStep(step);
+    setSettingsOpen(true);
+  };
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -44,19 +59,29 @@ export const App: React.FC = () => {
 
   const loadData = async () => {
     try {
-      const [acc, med, autos, met, acts] = await Promise.all([
+      const lock = await api.getLockStatus().catch(() => null);
+      if (lock) {
+        setLockStatus(lock);
+        if (lock.password_configured && !lock.unlocked) {
+          return;
+        }
+      }
+
+      const [acc, med, autos, met, acts, wh] = await Promise.all([
         api.getAccountStatus().catch(() => null),
         api.listMedia().catch(() => []),
         api.listAutomations().catch(() => []),
         api.getOverviewMetrics().catch(() => null),
         api.getActivityLogs({ limit: 50 }).catch(() => ({ items: [], total: 0 })),
+        api.getWebhookStatus().catch(() => null),
       ]);
 
-      if (acc) setAccount(acc);
+      setAccount(acc || null);
       setMedia(med);
       setAutomations(autos);
       if (met) setMetrics(met);
       setActivityLogs(acts.items);
+      if (wh) setWebhookStatus(wh);
     } catch (err) {
       console.error('Failed to load initial data:', err);
     }
@@ -65,6 +90,24 @@ export const App: React.FC = () => {
   useEffect(() => {
     loadData();
   }, []);
+
+  const handleUnlockDashboard = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!unlockPasswordInput.trim()) return;
+    setIsUnlocking(true);
+    setUnlockError(null);
+    try {
+      await api.unlockDashboard(unlockPasswordInput.trim());
+      setStoredAdminPassword(unlockPasswordInput.trim());
+      setUnlockPasswordInput('');
+      await loadData();
+      showToast('Dashboard unlocked.');
+    } catch (err: any) {
+      setUnlockError(err.message || 'Invalid password');
+    } finally {
+      setIsUnlocking(false);
+    }
+  };
 
   const handleSyncMedia = async () => {
     setIsSyncing(true);
@@ -136,6 +179,104 @@ export const App: React.FC = () => {
     setSimulatorOpen(true);
   };
 
+  if (lockStatus?.password_configured && !lockStatus?.unlocked) {
+    return (
+      <div
+        style={{
+          minHeight: '100vh',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: 24,
+          background: 'var(--bg-base)'
+        }}
+      >
+        <div
+          className="surface-card animate-scale-in"
+          style={{
+            maxWidth: 420,
+            width: '100%',
+            padding: '32px 28px',
+            border: '1px solid var(--border-strong)',
+            boxShadow: 'var(--shadow-lg)'
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
+            <div
+              style={{
+                width: 42,
+                height: 42,
+                borderRadius: 10,
+                background: 'rgba(139, 92, 246, 0.14)',
+                border: '1px solid rgba(139, 92, 246, 0.3)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: '#c4b5fd'
+              }}
+            >
+              <Lock size={20} />
+            </div>
+            <div>
+              <h2 style={{ fontSize: '1.125rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                ReelFlow Workspace Locked
+              </h2>
+              <p style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: 2 }}>
+                Enter your single-user Admin Password to access this dashboard
+              </p>
+            </div>
+          </div>
+
+          {unlockError && (
+            <div
+              style={{
+                padding: '10px 12px',
+                borderRadius: 8,
+                background: 'var(--status-danger-bg)',
+                border: '1px solid var(--status-danger-border)',
+                color: 'var(--status-danger-text)',
+                fontSize: '0.75rem',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+                marginBottom: 14
+              }}
+            >
+              <AlertCircle size={14} />
+              <span>{unlockError}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleUnlockDashboard} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <div>
+              <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 500, color: 'var(--text-secondary)', marginBottom: 6 }}>
+                Admin Password
+              </label>
+              <input
+                type="password"
+                className="input-control"
+                placeholder="Enter your dashboard password..."
+                value={unlockPasswordInput}
+                onChange={(e) => setUnlockPasswordInput(e.target.value)}
+                autoFocus
+                required
+              />
+            </div>
+            <button
+              type="submit"
+              className="btn btn-primary"
+              disabled={isUnlocking || !unlockPasswordInput.trim()}
+              style={{ width: '100%', justifyContent: 'center', height: 40 }}
+            >
+              <ShieldCheck size={16} />
+              {isUnlocking ? 'Verifying...' : 'Unlock Dashboard'}
+            </button>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
       {/* Executive Floating Toast Notification */}
@@ -186,7 +327,7 @@ export const App: React.FC = () => {
         onSyncMedia={handleSyncMedia}
         isSyncing={isSyncing}
         onOpenSimulator={handleOpenSimulator}
-        onOpenSettings={() => setSettingsOpen(true)}
+        onOpenSettings={() => openSettingsAtStep(undefined)}
       />
 
       {/* Main Workspace Area */}
@@ -196,9 +337,11 @@ export const App: React.FC = () => {
             metrics={metrics}
             account={account}
             recentActivity={activityLogs}
+            webhookStatus={webhookStatus}
+            lockStatus={lockStatus}
             onNavigate={setActiveTab}
             onOpenSimulator={() => handleOpenSimulator()}
-            onOpenSettings={() => setSettingsOpen(true)}
+            onOpenSettings={(step) => openSettingsAtStep(step)}
           />
         )}
 
@@ -208,7 +351,7 @@ export const App: React.FC = () => {
             account={account}
             onConfigureAutomation={handleConfigureFromReel}
             onOpenSimulator={handleOpenSimulator}
-            onOpenSettings={() => setSettingsOpen(true)}
+            onOpenSettings={() => openSettingsAtStep(undefined)}
           />
         )}
 
@@ -217,7 +360,7 @@ export const App: React.FC = () => {
             automations={automations}
             media={media}
             account={account}
-            onOpenSettings={() => setSettingsOpen(true)}
+            onOpenSettings={() => openSettingsAtStep(undefined)}
             onEdit={(auto) => {
               setEditingAutomation(auto);
               const m = media.find((item) => item.media_id === auto.media_id) || null;
@@ -267,7 +410,11 @@ export const App: React.FC = () => {
       {settingsOpen && (
         <SettingsModal
           account={account}
-          onClose={() => setSettingsOpen(false)}
+          initialStep={settingsInitialStep}
+          onClose={() => {
+            setSettingsOpen(false);
+            setSettingsInitialStep(undefined);
+          }}
           onAccountUpdated={loadData}
         />
       )}

@@ -18,6 +18,9 @@ class Settings(BaseSettings):
     META_WEBHOOK_VERIFY_TOKEN: str = "reelflow_verify_token_secure_123"
     META_REDIRECT_URI: str = "http://localhost:8000/api/auth/meta/callback"
 
+    # Optional Admin Password to lock the single-user dashboard
+    ADMIN_PASSWORD: str = ""
+
     # When false, uses real Meta Graph API for production interactions
     MOCK_META_API: bool = False
 

@@ -3,18 +3,45 @@ import {
   MediaItem,
   Automation,
   OverviewMetrics,
-  ActivityLogsResponse
+  ActivityLogsResponse,
+  WebhookStatus,
+  LockStatus
 } from '../types';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api';
+const ADMIN_PASS_STORAGE_KEY = 'reelflow_admin_password';
+
+export function getStoredAdminPassword(): string {
+  try {
+    return localStorage.getItem(ADMIN_PASS_STORAGE_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+export function setStoredAdminPassword(password: string): void {
+  try {
+    if (password) {
+      localStorage.setItem(ADMIN_PASS_STORAGE_KEY, password);
+    } else {
+      localStorage.removeItem(ADMIN_PASS_STORAGE_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
 
 async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
+  const adminPassword = getStoredAdminPassword();
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...(adminPassword ? { 'X-Admin-Password': adminPassword } : {}),
+    ...((options?.headers as Record<string, string>) || {}),
+  };
+
   const res = await fetch(`${API_BASE}${url}`, {
-    headers: {
-      'Content-Type': 'application/json',
-      ...options?.headers,
-    },
     ...options,
+    headers,
   });
 
   if (!res.ok) {
@@ -34,6 +61,27 @@ async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
 }
 
 export const api = {
+  // Dashboard Lock & Security
+  getLockStatus: () => fetchJson<LockStatus>('/auth/lock-status'),
+  unlockDashboard: (password: string) =>
+    fetchJson<{ unlocked: boolean; message: string }>('/auth/unlock', {
+      method: 'POST',
+      body: JSON.stringify({ password }),
+    }),
+  setDashboardPassword: (new_password: string, current_password?: string) =>
+    fetchJson<{ success: boolean; password_configured: boolean; message: string }>('/auth/set-password', {
+      method: 'POST',
+      body: JSON.stringify({ new_password, current_password }),
+    }),
+
+  // Webhooks Status & Test
+  getWebhookStatus: () => fetchJson<WebhookStatus>('/webhooks/status'),
+  testWebhookVerification: () =>
+    fetchJson<{ success: boolean; verified_challenge: string; status_code: number; message: string }>(
+      '/webhooks/test-verify',
+      { method: 'POST' }
+    ),
+
   // Auth & Account
   getAccountStatus: () => fetchJson<InstagramAccount>('/auth/status'),
   getOAuthUrl: () => fetchJson<{ configured: boolean; oauth_url: string | null }>('/auth/oauth-url'),

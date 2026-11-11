@@ -1,16 +1,106 @@
+import hashlib
+import hmac
 from typing import Optional
 from datetime import datetime, timezone, timedelta
-from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel
+from fastapi import APIRouter, Depends, HTTPException, Query, Header
 from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 from app.database import get_db
-from app.models.account import InstagramAccount
+from app.models.account import InstagramAccount, get_system_setting, set_system_setting
 from app.schemas.account import InstagramAccountResponse, ConnectAccountRequest
 from app.services.meta_client import meta_client
 from app.services.token_vault import token_vault
 from app.config import settings
 
 router = APIRouter(prefix="/api/auth", tags=["Authentication & Accounts"])
+
+
+class UnlockRequest(BaseModel):
+    password: str
+
+
+class SetPasswordRequest(BaseModel):
+    new_password: str
+    current_password: Optional[str] = None
+
+
+def _hash_password(raw: str) -> str:
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
+def is_password_configured(db: Session) -> bool:
+    if settings.ADMIN_PASSWORD and settings.ADMIN_PASSWORD.strip():
+        return True
+    stored_hash = get_system_setting(db, "admin_password_hash")
+    return bool(stored_hash and stored_hash.strip())
+
+
+def check_admin_password(candidate: Optional[str], db: Session) -> bool:
+    if not is_password_configured(db):
+        return True
+    if not candidate:
+        return False
+    # Check env var first if set
+    if settings.ADMIN_PASSWORD and settings.ADMIN_PASSWORD.strip():
+        if hmac.compare_digest(candidate.strip(), settings.ADMIN_PASSWORD.strip()):
+            return True
+    # Check DB hash
+    stored_hash = get_system_setting(db, "admin_password_hash")
+    if stored_hash and stored_hash.strip():
+        if hmac.compare_digest(_hash_password(candidate.strip()), stored_hash.strip()):
+            return True
+    return False
+
+
+@router.get("/lock-status")
+def get_lock_status(
+    x_admin_password: Optional[str] = Header(None, alias="X-Admin-Password"),
+    db: Session = Depends(get_db)
+):
+    """
+    Checks whether the single-user dashboard is password-protected and whether the caller is unlocked.
+    """
+    configured = is_password_configured(db)
+    unlocked = check_admin_password(x_admin_password, db)
+    env_managed = bool(settings.ADMIN_PASSWORD and settings.ADMIN_PASSWORD.strip())
+    return {
+        "password_configured": configured,
+        "unlocked": unlocked,
+        "env_managed": env_managed
+    }
+
+
+@router.post("/unlock")
+def unlock_dashboard(req: UnlockRequest, db: Session = Depends(get_db)):
+    """
+    Verifies the admin password for unlocking the dashboard UI.
+    """
+    if check_admin_password(req.password, db):
+        return {"unlocked": True, "message": "Dashboard unlocked"}
+    raise HTTPException(status_code=401, detail="Incorrect dashboard password")
+
+
+@router.post("/set-password")
+def set_dashboard_password(
+    req: SetPasswordRequest,
+    x_admin_password: Optional[str] = Header(None, alias="X-Admin-Password"),
+    db: Session = Depends(get_db)
+):
+    """
+    Sets, updates, or clears (if empty string) the single-user dashboard lock password.
+    """
+    current_candidate = req.current_password or x_admin_password
+    if is_password_configured(db) and not check_admin_password(current_candidate, db):
+        raise HTTPException(status_code=401, detail="Current password is required to change dashboard password")
+
+    cleaned = req.new_password.strip()
+    if not cleaned:
+        set_system_setting(db, "admin_password_hash", "")
+        return {"success": True, "password_configured": is_password_configured(db), "message": "Dashboard password removed"}
+
+    set_system_setting(db, "admin_password_hash", _hash_password(cleaned))
+    return {"success": True, "password_configured": True, "message": "Dashboard password saved"}
 
 
 @router.get("/status", response_model=InstagramAccountResponse)
@@ -113,15 +203,34 @@ async def meta_oauth_callback(
 async def connect_account(request: ConnectAccountRequest, db: Session = Depends(get_db)):
     """
     Connects or reconnects an Instagram Professional account via Access Token or OAuth code.
+    Automatically exchanges short-lived tokens for 60-day tokens when App ID & Secret are provided.
     """
+    # Persist App ID & App Secret if provided so future refreshes and webhook HMAC checks use them
+    if request.app_id and request.app_id.strip():
+        set_system_setting(db, "meta_app_id", request.app_id.strip())
+    if request.app_secret and request.app_secret.strip():
+        set_system_setting(db, "encrypted_app_secret", token_vault.encrypt(request.app_secret.strip()))
+
+    effective_app_id = (request.app_id or get_system_setting(db, "meta_app_id") or settings.META_APP_ID or "").strip()
+    effective_app_secret = (request.app_secret or "").strip()
+    if not effective_app_secret:
+        enc_secret = get_system_setting(db, "encrypted_app_secret")
+        if enc_secret:
+            try:
+                effective_app_secret = token_vault.decrypt(enc_secret)
+            except Exception:
+                effective_app_secret = ""
+    if not effective_app_secret and settings.META_APP_SECRET:
+        effective_app_secret = settings.META_APP_SECRET.strip()
+
     try:
         if request.access_token and request.access_token.strip():
             data = await meta_client.resolve_account_from_token(
                 access_token=request.access_token.strip(),
                 custom_ig_id=request.instagram_user_id,
                 custom_username=request.username,
-                custom_app_id=request.app_id,
-                custom_app_secret=request.app_secret
+                custom_app_id=effective_app_id,
+                custom_app_secret=effective_app_secret
             )
         elif request.code and request.code.strip():
             data = await meta_client.exchange_code_for_token(request.code.strip())
@@ -130,7 +239,7 @@ async def connect_account(request: ConnectAccountRequest, db: Session = Depends(
         else:
             raise HTTPException(
                 status_code=400,
-                detail="Please provide an Access Token or an OAuth Authorization Code to connect."
+                detail="Please provide an Access Token to connect."
             )
     except HTTPException:
         raise
@@ -140,7 +249,7 @@ async def connect_account(request: ConnectAccountRequest, db: Session = Depends(
     ig_user_id = str(data["instagram_user_id"])
     existing = db.query(InstagramAccount).filter(InstagramAccount.instagram_user_id == ig_user_id).first()
 
-    expires_at = datetime.now(timezone.utc) + timedelta(seconds=data.get("expires_in", 5184000))
+    expires_at = datetime.now(timezone.utc) + timedelta(seconds=data.get("expires_in", 3600))
     encrypted_token = token_vault.encrypt(data["access_token"])
 
     if existing:
@@ -154,6 +263,10 @@ async def connect_account(request: ConnectAccountRequest, db: Session = Depends(
         db.commit()
         db.refresh(existing)
         return existing
+
+    # Ensure single-user clean state: replace any stale disconnected account
+    db.query(InstagramAccount).delete()
+    db.commit()
 
     new_account = InstagramAccount(
         instagram_user_id=ig_user_id,

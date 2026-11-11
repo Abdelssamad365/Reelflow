@@ -43,12 +43,14 @@ class MetaApiClient:
 
         async with httpx.AsyncClient(timeout=15.0) as client:
             final_token = access_token.strip()
-            expires_in = 5184000
+            # Default to 1-hour (3600s) short-lived token unless upgraded or verified as long-lived
+            expires_in = 3600
+            is_long_lived = False
 
             app_id = (custom_app_id or settings.META_APP_ID or "").strip()
             app_secret = (custom_app_secret or settings.META_APP_SECRET or "").strip()
 
-            # Optional: Exchange short-lived token for long-lived 60-day token if App ID & Secret are provided
+            # Exchange short-lived token for long-lived 60-day token if App ID & Secret are provided
             if app_id and app_secret:
                 try:
                     long_resp = await client.get(
@@ -64,6 +66,32 @@ class MetaApiClient:
                         long_data = long_resp.json()
                         final_token = long_data.get("access_token", final_token)
                         expires_in = long_data.get("expires_in", 5184000)
+                        is_long_lived = True
+                except Exception:
+                    pass
+
+            # If not exchanged via App Secret, inspect debug_token to see if user already pasted a long-lived token
+            if not is_long_lived:
+                try:
+                    dbg_resp = await client.get(
+                        f"{self.GRAPH_URL}/debug_token",
+                        params={
+                            "input_token": final_token,
+                            "access_token": final_token
+                        }
+                    )
+                    if dbg_resp.is_success:
+                        dbg_data = dbg_resp.json().get("data", {})
+                        exp_at = dbg_data.get("expires_at")
+                        if exp_at == 0:
+                            # Never-expiring Page / System token
+                            expires_in = 5184000 * 6
+                            is_long_lived = True
+                        elif isinstance(exp_at, int) and exp_at > int(time.time()):
+                            remaining = exp_at - int(time.time())
+                            expires_in = remaining
+                            if remaining > 86400 * 2:
+                                is_long_lived = True
                 except Exception:
                     pass
 

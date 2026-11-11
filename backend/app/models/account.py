@@ -28,3 +28,29 @@ class InstagramAccount(Base):
     media = relationship("Media", back_populates="account", cascade="all, delete-orphan")
     automations = relationship("Automation", back_populates="account", cascade="all, delete-orphan")
     comment_events = relationship("CommentEvent", back_populates="account", cascade="all, delete-orphan")
+
+
+class SystemSetting(Base):
+    __tablename__ = "system_settings"
+
+    key = Column(String, primary_key=True, index=True)
+    value = Column(Text, nullable=True)
+    updated_at = Column(DateTime, default=utcnow, onupdate=utcnow)
+
+
+def get_system_setting(db, key: str, default: str | None = None) -> str | None:
+    item = db.query(SystemSetting).filter(SystemSetting.key == key).first()
+    if item and item.value is not None:
+        return item.value
+    return default
+
+
+def set_system_setting(db, key: str, value: str | None) -> None:
+    item = db.query(SystemSetting).filter(SystemSetting.key == key).first()
+    if item:
+        item.value = value
+        item.updated_at = utcnow()
+    else:
+        item = SystemSetting(key=key, value=value)
+        db.add(item)
+    db.commit()

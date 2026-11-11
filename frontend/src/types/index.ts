@@ -100,3 +100,19 @@ export interface ActivityLogsResponse {
   items: ActivityLogItem[];
   total: number;
 }
+
+export interface WebhookStatus {
+  callback_path: string;
+  verify_token: string;
+  webhook_verified_at?: string | null;
+  last_webhook_received_at?: string | null;
+  signature_verification_enabled: boolean;
+  saved_app_id?: string;
+  has_saved_app_secret: boolean;
+}
+
+export interface LockStatus {
+  password_configured: boolean;
+  unlocked: boolean;
+  env_managed: boolean;
+}

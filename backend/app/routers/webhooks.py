@@ -1,35 +1,92 @@
 import json
+from datetime import datetime, timezone
 from fastapi import APIRouter, Request, Response, HTTPException, Depends, Query, Header
 from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.database import get_db
-from app.models.account import InstagramAccount
+from app.models.account import InstagramAccount, get_system_setting, set_system_setting
 from app.utils.security import verify_webhook_signature
 from app.services.execution_engine import execution_engine
+from app.services.token_vault import token_vault
 
 router = APIRouter(prefix="/api/webhooks", tags=["Meta Webhooks"])
 
 
+def _get_active_app_secret(db: Session) -> str:
+    if settings.META_APP_SECRET and settings.META_APP_SECRET.strip():
+        return settings.META_APP_SECRET.strip()
+    enc_secret = get_system_setting(db, "encrypted_app_secret")
+    if enc_secret:
+        try:
+            return token_vault.decrypt(enc_secret)
+        except Exception:
+            return ""
+    return ""
+
+
+@router.get("/status")
+def get_webhook_status(db: Session = Depends(get_db)):
+    """
+    Returns live webhook configuration and verification telemetry.
+    """
+    app_secret = _get_active_app_secret(db)
+    saved_app_id = get_system_setting(db, "meta_app_id") or settings.META_APP_ID or ""
+    return {
+        "callback_path": "/api/webhooks/instagram",
+        "verify_token": settings.META_WEBHOOK_VERIFY_TOKEN,
+        "webhook_verified_at": get_system_setting(db, "webhook_verified_at"),
+        "last_webhook_received_at": get_system_setting(db, "last_webhook_received_at"),
+        "signature_verification_enabled": bool(app_secret),
+        "saved_app_id": saved_app_id,
+        "has_saved_app_secret": bool(app_secret)
+    }
+
+
+@router.post("/test-verify")
+def test_webhook_verification(db: Session = Depends(get_db)):
+    """
+    Self-test endpoint to confirm webhook challenge verification is operational.
+    """
+    challenge = "reelflow_challenge_test_987654"
+    res = verify_meta_webhook(
+        hub_mode="subscribe",
+        hub_challenge=challenge,
+        hub_verify_token=settings.META_WEBHOOK_VERIFY_TOKEN,
+        db=db
+    )
+    return {
+        "success": True,
+        "verified_challenge": challenge,
+        "status_code": res.status_code,
+        "message": "Webhook endpoint responded with 200 OK to hub.challenge."
+    }
+
+
 @router.get("/instagram")
+@router.get("/meta")
 def verify_meta_webhook(
     hub_mode: str = Query(None, alias="hub.mode"),
     hub_challenge: str = Query(None, alias="hub.challenge"),
-    hub_verify_token: str = Query(None, alias="hub.verify_token")
+    hub_verify_token: str = Query(None, alias="hub.verify_token"),
+    db: Session = Depends(get_db)
 ):
     """
     Verification challenge endpoint required by Meta Developer App.
+    Supports both /api/webhooks/instagram and /api/webhooks/meta.
     """
     if hub_mode == "subscribe" and hub_verify_token == settings.META_WEBHOOK_VERIFY_TOKEN:
         try:
-            return Response(content=hub_challenge, media_type="text/plain", status_code=200)
+            set_system_setting(db, "webhook_verified_at", datetime.now(timezone.utc).isoformat())
         except Exception:
-            return int(hub_challenge)
+            pass
+        return Response(content=str(hub_challenge or ""), media_type="text/plain", status_code=200)
 
     raise HTTPException(status_code=403, detail="Verification token mismatch")
 
 
 @router.post("/instagram")
+@router.post("/meta")
 async def handle_meta_webhook(
     request: Request,
     x_hub_signature_256: str = Header(None, alias="X-Hub-Signature-256"),
@@ -37,13 +94,14 @@ async def handle_meta_webhook(
 ):
     """
     Receives and processes incoming Instagram webhook events (comments, mentions).
-    Validates HMAC-SHA256 signature against META_APP_SECRET.
+    Validates HMAC-SHA256 signature against META_APP_SECRET or stored App Secret.
     """
     raw_body = await request.body()
 
-    # Validate signature in production mode
-    if not settings.MOCK_META_API and settings.META_APP_SECRET:
-        if not verify_webhook_signature(raw_body, x_hub_signature_256, settings.META_APP_SECRET):
+    # Validate signature in production mode if App Secret is configured
+    active_app_secret = _get_active_app_secret(db)
+    if not settings.MOCK_META_API and active_app_secret:
+        if not verify_webhook_signature(raw_body, x_hub_signature_256, active_app_secret):
             raise HTTPException(status_code=403, detail="Invalid X-Hub-Signature-256")
 
     try:
@@ -53,6 +111,11 @@ async def handle_meta_webhook(
 
     if payload.get("object") != "instagram":
         return {"status": "ignored", "reason": "Not an instagram object"}
+
+    try:
+        set_system_setting(db, "last_webhook_received_at", datetime.now(timezone.utc).isoformat())
+    except Exception:
+        pass
 
     results = []
     entries = payload.get("entry", [])

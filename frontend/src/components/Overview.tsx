@@ -12,21 +12,25 @@ import {
   Terminal,
   Activity
 } from 'lucide-react';
-import { OverviewMetrics, InstagramAccount, ActivityLogItem } from '../types';
+import { OverviewMetrics, InstagramAccount, ActivityLogItem, WebhookStatus, LockStatus } from '../types';
 import { InstagramIcon } from './InstagramIcon';
 
 interface OverviewProps {
   metrics: OverviewMetrics | null;
   account: InstagramAccount | null;
+  webhookStatus?: WebhookStatus | null;
+  lockStatus?: LockStatus | null;
   recentActivity: ActivityLogItem[];
   onNavigate: (tab: string) => void;
   onOpenSimulator: () => void;
-  onOpenSettings?: () => void;
+  onOpenSettings?: (step?: 1 | 2 | 3) => void;
 }
 
 export const Overview: React.FC<OverviewProps> = ({
   metrics,
   account,
+  webhookStatus,
+  lockStatus,
   recentActivity,
   onNavigate,
   onOpenSimulator,
@@ -145,7 +149,7 @@ export const Overview: React.FC<OverviewProps> = ({
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
           {!account && onOpenSettings && (
-            <button onClick={onOpenSettings} className="btn-accent">
+            <button onClick={() => onOpenSettings(1)} className="btn-accent">
               <InstagramIcon size={14} color="#ffffff" />
               <span>Connect Instagram</span>
             </button>
@@ -161,6 +165,97 @@ export const Overview: React.FC<OverviewProps> = ({
           </button>
         </div>
       </div>
+
+      {/* Live Setup & Readiness Checklist */}
+      {(() => {
+        const expDays = account?.token_expires_at
+          ? Math.floor((new Date(account.token_expires_at).getTime() - Date.now()) / (1000 * 3600 * 24))
+          : 0;
+        const isLongLived = !!account && expDays >= 2;
+        const isWebhookVerified = !!webhookStatus?.webhook_verified_at;
+        const isLocked = !!lockStatus?.password_configured;
+
+        const checklist = [
+          {
+            label: '1. Account Connected',
+            sub: account ? `@${account.username}` : 'Click to run Setup Wizard',
+            done: !!account,
+            step: 1 as const
+          },
+          {
+            label: '2. 60-Day Token Active',
+            sub: isLongLived ? `${expDays} days remaining` : account ? 'Short-lived (~1h) — Upgrade now' : 'Requires App ID & Secret',
+            done: isLongLived,
+            step: 2 as const
+          },
+          {
+            label: '3. Webhook Subscribed',
+            sub: isWebhookVerified ? 'Verified by Meta' : 'Copy /api/webhooks/instagram',
+            done: isWebhookVerified,
+            step: 3 as const
+          },
+          {
+            label: '4. Dashboard Locked',
+            sub: isLocked ? 'Password protected' : 'Click to set admin password',
+            done: isLocked,
+            step: 3 as const
+          }
+        ];
+
+        return (
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+              gap: 10
+            }}
+          >
+            {checklist.map((item, idx) => (
+              <div
+                key={idx}
+                onClick={() => onOpenSettings && onOpenSettings(item.step)}
+                className="surface-card"
+                style={{
+                  padding: '12px 14px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                  cursor: 'pointer',
+                  borderColor: item.done ? 'rgba(16, 185, 129, 0.25)' : 'var(--border-subtle)',
+                  background: item.done ? 'rgba(16, 185, 129, 0.04)' : 'rgba(255, 255, 255, 0.015)'
+                }}
+              >
+                <div>
+                  <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                    {item.label}
+                  </div>
+                  <div style={{ fontSize: '0.71rem', color: item.done ? '#34d399' : 'var(--text-tertiary)', marginTop: 2 }}>
+                    {item.sub}
+                  </div>
+                </div>
+                <span
+                  style={{
+                    width: 22,
+                    height: 22,
+                    borderRadius: '50%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    background: item.done ? 'rgba(16, 185, 129, 0.18)' : 'rgba(245, 158, 11, 0.15)',
+                    color: item.done ? '#34d399' : '#fbbf24',
+                    fontSize: '0.72rem',
+                    fontWeight: 700,
+                    flexShrink: 0
+                  }}
+                >
+                  {item.done ? '✓' : '!'}
+                </span>
+              </div>
+            ))}
+          </div>
+        );
+      })()}
 
       {/* 6-Column Aligned KPI Telemetry Grid */}
       <div className="kpi-bento-grid">
