@@ -13,6 +13,7 @@ import {
   Activity
 } from 'lucide-react';
 import { OverviewMetrics, InstagramAccount, ActivityLogItem } from '../types';
+import { InstagramIcon } from './InstagramIcon';
 
 interface OverviewProps {
   metrics: OverviewMetrics | null;
@@ -20,6 +21,7 @@ interface OverviewProps {
   recentActivity: ActivityLogItem[];
   onNavigate: (tab: string) => void;
   onOpenSimulator: () => void;
+  onOpenSettings?: () => void;
 }
 
 export const Overview: React.FC<OverviewProps> = ({
@@ -27,7 +29,8 @@ export const Overview: React.FC<OverviewProps> = ({
   account,
   recentActivity,
   onNavigate,
-  onOpenSimulator
+  onOpenSimulator,
+  onOpenSettings
 }) => {
   const commentsReceived = metrics?.comments_received ?? 0;
   const commentsMatched = metrics?.comments_matched ?? 0;
@@ -141,6 +144,28 @@ export const Overview: React.FC<OverviewProps> = ({
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          {!account && onOpenSettings && (
+            <button
+              onClick={onOpenSettings}
+              style={{
+                padding: '7px 14px',
+                fontSize: '0.8rem',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 7,
+                background: 'linear-gradient(135deg, #ec4899 0%, #8b5cf6 100%)',
+                color: '#ffffff',
+                border: 'none',
+                borderRadius: 7,
+                fontWeight: 600,
+                cursor: 'pointer',
+                boxShadow: '0 2px 10px rgba(236, 72, 153, 0.35)'
+              }}
+            >
+              <InstagramIcon size={14} color="#ffffff" />
+              <span>Connect Instagram</span>
+            </button>
+          )}
           <button onClick={onOpenSimulator} className="btn-secondary">
             <Terminal size={14} color="#60a5fa" />
             <span>Run Event Simulator</span>

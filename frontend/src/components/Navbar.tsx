@@ -135,8 +135,8 @@ export const Navbar: React.FC<NavbarProps> = ({
 
         {/* Right Actions & Account Telemetry */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          {/* Connected Account Pill */}
-          {account && (
+          {/* Connected Account Pill or Connect Button */}
+          {account ? (
             <div
               onClick={onOpenSettings}
               style={{
@@ -159,6 +159,28 @@ export const Navbar: React.FC<NavbarProps> = ({
                 @{account.username}
               </span>
             </div>
+          ) : (
+            <button
+              onClick={onOpenSettings}
+              style={{
+                padding: '6px 13px',
+                fontSize: '0.78rem',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 7,
+                background: 'linear-gradient(135deg, #ec4899 0%, #8b5cf6 100%)',
+                color: '#ffffff',
+                border: 'none',
+                borderRadius: 7,
+                fontWeight: 600,
+                cursor: 'pointer',
+                boxShadow: '0 2px 10px rgba(236, 72, 153, 0.35)',
+                transition: 'transform 0.15s ease'
+              }}
+            >
+              <InstagramIcon size={14} color="#ffffff" />
+              <span>Connect Instagram</span>
+            </button>
           )}
 
           {/* Sync Button */}

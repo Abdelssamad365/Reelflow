@@ -198,6 +198,7 @@ export const App: React.FC = () => {
             recentActivity={activityLogs}
             onNavigate={setActiveTab}
             onOpenSimulator={() => handleOpenSimulator()}
+            onOpenSettings={() => setSettingsOpen(true)}
           />
         )}
 
