@@ -9,18 +9,23 @@ import {
   Plus,
   Film
 } from 'lucide-react';
-import { MediaItem } from '../types';
+import { MediaItem, InstagramAccount } from '../types';
+import { InstagramIcon } from './InstagramIcon';
 
 interface ReelGalleryProps {
   media: MediaItem[];
+  account?: InstagramAccount | null;
   onConfigureAutomation: (media: MediaItem) => void;
   onOpenSimulator: (mediaId: string) => void;
+  onOpenSettings?: () => void;
 }
 
 export const ReelGallery: React.FC<ReelGalleryProps> = ({
   media,
+  account,
   onConfigureAutomation,
-  onOpenSimulator
+  onOpenSimulator,
+  onOpenSettings
 }) => {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
@@ -92,11 +97,56 @@ export const ReelGallery: React.FC<ReelGalleryProps> = ({
       {/* Media Cards Grid */}
       {filteredMedia.length === 0 ? (
         <div className="surface-card" style={{ padding: 48, textAlign: 'center' }}>
-          <Film size={28} color="var(--text-tertiary)" style={{ marginBottom: 10 }} />
-          <h3 style={{ fontSize: '0.95rem', fontWeight: 600 }}>No matching media found</h3>
-          <p style={{ fontSize: '0.8rem', color: 'var(--text-tertiary)', marginTop: 4 }}>
-            Try adjusting your search query or status filter.
-          </p>
+          {!account ? (
+            <>
+              <div
+                style={{
+                  width: 48,
+                  height: 48,
+                  borderRadius: 12,
+                  background: 'rgba(236, 72, 153, 0.1)',
+                  border: '1px solid rgba(236, 72, 153, 0.3)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  margin: '0 auto 14px'
+                }}
+              >
+                <InstagramIcon size={24} color="#ec4899" />
+              </div>
+              <h3 style={{ fontSize: '1.05rem', fontWeight: 600 }}>No Instagram Account Connected</h3>
+              <p style={{ fontSize: '0.825rem', color: 'var(--text-secondary)', maxWidth: 440, margin: '6px auto 20px' }}>
+                Connect your Instagram Professional account to automatically sync your Reels and configure automated comment triggers.
+              </p>
+              {onOpenSettings && (
+                <button
+                  onClick={onOpenSettings}
+                  className="btn-primary"
+                  style={{
+                    background: 'linear-gradient(135deg, #ec4899 0%, #8b5cf6 100%)',
+                    margin: '0 auto',
+                    padding: '8px 18px',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    border: 'none',
+                    boxShadow: '0 2px 10px rgba(236, 72, 153, 0.35)'
+                  }}
+                >
+                  <InstagramIcon size={15} color="#ffffff" />
+                  <span>Connect Instagram Account</span>
+                </button>
+              )}
+            </>
+          ) : (
+            <>
+              <Film size={28} color="var(--text-tertiary)" style={{ marginBottom: 10 }} />
+              <h3 style={{ fontSize: '0.95rem', fontWeight: 600 }}>No matching media found</h3>
+              <p style={{ fontSize: '0.8rem', color: 'var(--text-tertiary)', marginTop: 4 }}>
+                Try adjusting your search query or status filter.
+              </p>
+            </>
+          )}
         </div>
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))', gap: 18 }}>

@@ -205,8 +205,10 @@ export const App: React.FC = () => {
         {activeTab === 'reels' && (
           <ReelGallery
             media={media}
+            account={account}
             onConfigureAutomation={handleConfigureFromReel}
             onOpenSimulator={handleOpenSimulator}
+            onOpenSettings={() => setSettingsOpen(true)}
           />
         )}
 
@@ -214,6 +216,8 @@ export const App: React.FC = () => {
           <AutomationsList
             automations={automations}
             media={media}
+            account={account}
+            onOpenSettings={() => setSettingsOpen(true)}
             onEdit={(auto) => {
               setEditingAutomation(auto);
               const m = media.find((item) => item.media_id === auto.media_id) || null;

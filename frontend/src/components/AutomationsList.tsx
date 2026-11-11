@@ -11,26 +11,31 @@ import {
   Terminal,
   ArrowRight
 } from 'lucide-react';
-import { Automation, MediaItem } from '../types';
+import { Automation, MediaItem, InstagramAccount } from '../types';
+import { InstagramIcon } from './InstagramIcon';
 
 interface AutomationsListProps {
   automations: Automation[];
   media: MediaItem[];
+  account?: InstagramAccount | null;
   onEdit: (automation: Automation) => void;
   onToggleStatus: (id: string) => void;
   onDelete: (id: string) => void;
   onCreateNew: () => void;
   onOpenSimulator: (mediaId?: string) => void;
+  onOpenSettings?: () => void;
 }
 
 export const AutomationsList: React.FC<AutomationsListProps> = ({
   automations,
   media,
+  account,
   onEdit,
   onToggleStatus,
   onDelete,
   onCreateNew,
-  onOpenSimulator
+  onOpenSimulator,
+  onOpenSettings
 }) => {
   const getMediaForAuto = (mediaId?: string) => {
     if (!mediaId) return null;
@@ -73,29 +78,74 @@ export const AutomationsList: React.FC<AutomationsListProps> = ({
 
       {automations.length === 0 ? (
         <div className="surface-card" style={{ padding: 52, textAlign: 'center' }}>
-          <div
-            style={{
-              width: 46,
-              height: 46,
-              borderRadius: 10,
-              background: 'var(--brand-subtle)',
-              border: '1px solid var(--brand-border)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              margin: '0 auto 14px'
-            }}
-          >
-            <Zap size={20} color="#60a5fa" />
-          </div>
-          <h3 style={{ fontSize: '1rem', fontWeight: 600, marginBottom: 6 }}>No automation rules configured</h3>
-          <p style={{ fontSize: '0.825rem', color: 'var(--text-secondary)', maxWidth: 440, margin: '0 auto 20px' }}>
-            Attach a rule to any synchronized Reel to automatically reply to comments, verify follower eligibility, and dispatch resources via DM.
-          </p>
-          <button onClick={onCreateNew} className="btn-primary">
-            <Plus size={15} />
-            <span>Create First Rule</span>
-          </button>
+          {!account ? (
+            <>
+              <div
+                style={{
+                  width: 48,
+                  height: 48,
+                  borderRadius: 12,
+                  background: 'rgba(236, 72, 153, 0.1)',
+                  border: '1px solid rgba(236, 72, 153, 0.3)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  margin: '0 auto 14px'
+                }}
+              >
+                <InstagramIcon size={24} color="#ec4899" />
+              </div>
+              <h3 style={{ fontSize: '1rem', fontWeight: 600, marginBottom: 6 }}>No Instagram Account Connected</h3>
+              <p style={{ fontSize: '0.825rem', color: 'var(--text-secondary)', maxWidth: 440, margin: '0 auto 20px' }}>
+                Connect your Instagram Professional account to create rules that automatically reply to comments and dispatch DMs.
+              </p>
+              {onOpenSettings && (
+                <button
+                  onClick={onOpenSettings}
+                  className="btn-primary"
+                  style={{
+                    background: 'linear-gradient(135deg, #ec4899 0%, #8b5cf6 100%)',
+                    margin: '0 auto',
+                    padding: '8px 18px',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    border: 'none',
+                    boxShadow: '0 2px 10px rgba(236, 72, 153, 0.35)'
+                  }}
+                >
+                  <InstagramIcon size={15} color="#ffffff" />
+                  <span>Connect Instagram</span>
+                </button>
+              )}
+            </>
+          ) : (
+            <>
+              <div
+                style={{
+                  width: 46,
+                  height: 46,
+                  borderRadius: 10,
+                  background: 'var(--brand-subtle)',
+                  border: '1px solid var(--brand-border)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  margin: '0 auto 14px'
+                }}
+              >
+                <Zap size={20} color="#60a5fa" />
+              </div>
+              <h3 style={{ fontSize: '1rem', fontWeight: 600, marginBottom: 6 }}>No automation rules configured</h3>
+              <p style={{ fontSize: '0.825rem', color: 'var(--text-secondary)', maxWidth: 440, margin: '0 auto 20px' }}>
+                Attach a rule to any synchronized Reel to automatically reply to comments, verify follower eligibility, and dispatch resources via DM.
+              </p>
+              <button onClick={onCreateNew} className="btn-primary">
+                <Plus size={15} />
+                <span>Create First Rule</span>
+              </button>
+            </>
+          )}
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
