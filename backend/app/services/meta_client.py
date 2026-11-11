@@ -20,7 +20,9 @@ class MetaApiClient:
         self,
         access_token: str,
         custom_ig_id: Optional[str] = None,
-        custom_username: Optional[str] = None
+        custom_username: Optional[str] = None,
+        custom_app_id: Optional[str] = None,
+        custom_app_secret: Optional[str] = None
     ) -> Dict[str, Any]:
         """
         Validates an access token and resolves the connected Instagram Professional Account.
@@ -43,15 +45,18 @@ class MetaApiClient:
             final_token = access_token.strip()
             expires_in = 5184000
 
-            # Optional: Exchange short-lived token for long-lived 60-day token if App ID & Secret are configured
-            if settings.META_APP_ID and settings.META_APP_SECRET:
+            app_id = (custom_app_id or settings.META_APP_ID or "").strip()
+            app_secret = (custom_app_secret or settings.META_APP_SECRET or "").strip()
+
+            # Optional: Exchange short-lived token for long-lived 60-day token if App ID & Secret are provided
+            if app_id and app_secret:
                 try:
                     long_resp = await client.get(
                         f"{self.GRAPH_URL}/oauth/access_token",
                         params={
                             "grant_type": "fb_exchange_token",
-                            "client_id": settings.META_APP_ID,
-                            "client_secret": settings.META_APP_SECRET,
+                            "client_id": app_id,
+                            "client_secret": app_secret,
                             "fb_exchange_token": final_token,
                         }
                     )

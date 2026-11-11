@@ -119,7 +119,9 @@ async def connect_account(request: ConnectAccountRequest, db: Session = Depends(
             data = await meta_client.resolve_account_from_token(
                 access_token=request.access_token.strip(),
                 custom_ig_id=request.instagram_user_id,
-                custom_username=request.username
+                custom_username=request.username,
+                custom_app_id=request.app_id,
+                custom_app_secret=request.app_secret
             )
         elif request.code and request.code.strip():
             data = await meta_client.exchange_code_for_token(request.code.strip())

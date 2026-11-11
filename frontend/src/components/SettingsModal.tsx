@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import {
   X,
   Settings,
@@ -11,7 +11,9 @@ import {
   ExternalLink,
   ChevronDown,
   ChevronUp,
-  AlertCircle
+  AlertCircle,
+  BookOpen,
+  Sparkles
 } from 'lucide-react';
 import { InstagramIcon } from './InstagramIcon';
 import { InstagramAccount } from '../types';
@@ -34,28 +36,20 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   // Connect form state
   const [accessToken, setAccessToken] = useState('');
+  const [customAppId, setCustomAppId] = useState('');
+  const [customAppSecret, setCustomAppSecret] = useState('');
   const [customIgId, setCustomIgId] = useState('');
   const [customUsername, setCustomUsername] = useState('');
+  const [showGuide, setShowGuide] = useState(true);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [isConnecting, setIsConnecting] = useState(false);
   const [connectError, setConnectError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<'token' | 'oauth'>('token');
-  const [oauthData, setOauthData] = useState<{ configured: boolean; oauth_url: string | null }>({
-    configured: false,
-    oauth_url: null
-  });
 
   // Calculate dynamic Webhook URL based on VITE_API_BASE_URL or window location
   const rawApiBase = import.meta.env.VITE_API_BASE_URL || `${window.location.protocol}//${window.location.hostname}:8000/api`;
   const normalizedApiBase = rawApiBase.replace(/\/$/, '');
   const webhookCallbackUrl = `${normalizedApiBase}/webhooks/meta`;
   const verifyToken = 'reelflow_verify_token_secure_123';
-
-  useEffect(() => {
-    api.getOAuthUrl()
-      .then((res) => setOauthData(res))
-      .catch(() => setOauthData({ configured: false, oauth_url: null }));
-  }, []);
 
   const copyToClipboard = (text: string, type: 'url' | 'token') => {
     navigator.clipboard.writeText(text);
@@ -71,7 +65,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const handleConnectToken = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!accessToken.trim()) {
-      setConnectError('Please enter a valid Meta / Instagram Access Token.');
+      setConnectError('Please paste your Meta / Instagram Access Token.');
       return;
     }
 
@@ -82,7 +76,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       await api.connectAccount({
         access_token: accessToken.trim(),
         instagram_user_id: customIgId.trim() || undefined,
-        username: customUsername.trim() || undefined
+        username: customUsername.trim() || undefined,
+        app_id: customAppId.trim() || undefined,
+        app_secret: customAppSecret.trim() || undefined
       });
       onAccountUpdated();
       setAccessToken('');
@@ -112,7 +108,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     <div className="modal-overlay" onClick={onClose}>
       <div
         className="modal-surface animate-fade-in"
-        style={{ width: '100%', maxWidth: 640, maxHeight: '90vh', overflowY: 'auto' }}
+        style={{ width: '100%', maxWidth: 660, maxHeight: '92vh', overflowY: 'auto' }}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -133,9 +129,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <Settings size={16} color="#60a5fa" />
             </div>
             <div>
-              <h3 style={{ fontSize: '0.98rem', fontWeight: 600 }}>Meta Integration & Settings</h3>
+              <h3 style={{ fontSize: '0.98rem', fontWeight: 600 }}>Instagram Self-Setup & Webhook Config</h3>
               <p style={{ fontSize: '0.74rem', color: 'var(--text-tertiary)' }}>
-                Official Meta Graph API webhooks, credentials, and token vault
+                Direct Token connection — No Meta Business Verification or paperwork required
               </p>
             </div>
           </div>
@@ -218,7 +214,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 overflow: 'hidden'
               }}
             >
-              {/* Connect Header & Tabs */}
+              {/* Connect Header */}
               <div
                 style={{
                   padding: '12px 16px',
@@ -234,47 +230,85 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <InstagramIcon size={18} color="#ec4899" />
                   <span style={{ fontWeight: 600, fontSize: '0.88rem', color: 'var(--text-primary)' }}>
-                    Connect Instagram Account
+                    Connect Your Instagram Account
                   </span>
                 </div>
 
-                <div style={{ display: 'flex', gap: 4, background: 'rgba(0, 0, 0, 0.3)', padding: 3, borderRadius: 6 }}>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('token')}
-                    style={{
-                      padding: '4px 10px',
-                      borderRadius: 5,
-                      fontSize: '0.74rem',
-                      fontWeight: 600,
-                      background: activeTab === 'token' ? '#3b82f6' : 'transparent',
-                      color: activeTab === 'token' ? '#ffffff' : 'var(--text-tertiary)',
-                      border: 'none',
-                      cursor: 'pointer'
-                    }}
-                  >
-                    Direct Token
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('oauth')}
-                    style={{
-                      padding: '4px 10px',
-                      borderRadius: 5,
-                      fontSize: '0.74rem',
-                      fontWeight: 600,
-                      background: activeTab === 'oauth' ? '#3b82f6' : 'transparent',
-                      color: activeTab === 'oauth' ? '#ffffff' : 'var(--text-tertiary)',
-                      border: 'none',
-                      cursor: 'pointer'
-                    }}
-                  >
-                    Meta OAuth
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowGuide(!showGuide)}
+                  style={{
+                    background: 'rgba(59, 130, 246, 0.15)',
+                    border: '1px solid rgba(59, 130, 246, 0.3)',
+                    color: '#60a5fa',
+                    fontSize: '0.72rem',
+                    fontWeight: 600,
+                    padding: '4px 10px',
+                    borderRadius: 6,
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 5
+                  }}
+                >
+                  <BookOpen size={12} />
+                  <span>{showGuide ? 'Hide 2-Min Setup Guide' : 'Show 2-Min Setup Guide'}</span>
+                </button>
               </div>
 
-              <div style={{ padding: 18 }}>
+              <div style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 16 }}>
+                {/* Step-by-Step Self-Setup Guide */}
+                {showGuide && (
+                  <div
+                    style={{
+                      padding: '14px 16px',
+                      borderRadius: 8,
+                      background: 'rgba(15, 23, 42, 0.65)',
+                      border: '1px solid var(--border-subtle)',
+                      fontSize: '0.76rem',
+                      color: 'var(--text-secondary)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 10
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#ffffff', fontWeight: 600, fontSize: '0.8rem' }}>
+                      <Sparkles size={14} color="#ec4899" />
+                      <span>How to get your free Access Token (No Business Verification needed):</span>
+                    </div>
+
+                    <ol style={{ margin: 0, paddingLeft: 18, display: 'flex', flexDirection: 'column', gap: 7, lineHeight: 1.5 }}>
+                      <li>
+                        Go to{' '}
+                        <a href="https://developers.facebook.com/apps" target="_blank" rel="noreferrer" style={{ color: '#60a5fa', fontWeight: 500 }}>
+                          Meta for Developers <ExternalLink size={10} style={{ display: 'inline' }} />
+                        </a>{' '}
+                        &rarr; Click <strong>Create App</strong> &rarr; choose <strong>Other</strong> &rarr; select <strong>Business</strong>.
+                        <span style={{ color: 'var(--text-tertiary)', display: 'block', fontSize: '0.71rem' }}>
+                          (Leave the app in <strong>Development Mode</strong> — it works 100% free for your own Instagram account without business papers!)
+                        </span>
+                      </li>
+                      <li>
+                        Open the{' '}
+                        <a href="https://developers.facebook.com/tools/explorer/" target="_blank" rel="noreferrer" style={{ color: '#60a5fa', fontWeight: 500 }}>
+                          Meta Graph API Explorer <ExternalLink size={10} style={{ display: 'inline' }} />
+                        </a>
+                        , select your App, and add these permissions:
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 4 }}>
+                          <code className="mono-chip">instagram_basic</code>
+                          <code className="mono-chip">instagram_manage_comments</code>
+                          <code className="mono-chip">instagram_manage_messages</code>
+                          <code className="mono-chip">pages_show_list</code>
+                          <code className="mono-chip">pages_read_engagement</code>
+                        </div>
+                      </li>
+                      <li>
+                        Click <strong>Generate Access Token</strong>, select your Facebook Page &amp; linked Instagram Creator/Business account, and paste the token below!
+                      </li>
+                    </ol>
+                  </div>
+                )}
+
                 {connectError && (
                   <div
                     style={{
@@ -286,8 +320,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       fontSize: '0.76rem',
                       display: 'flex',
                       alignItems: 'center',
-                      gap: 8,
-                      marginBottom: 14
+                      gap: 8
                     }}
                   >
                     <AlertCircle size={15} color="#ef4444" style={{ flexShrink: 0 }} />
@@ -295,63 +328,99 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </div>
                 )}
 
-                {activeTab === 'token' ? (
-                  <form onSubmit={handleConnectToken} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-                    <div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 5 }}>
-                        <label style={{ fontSize: '0.74rem', fontWeight: 600, color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: 6 }}>
-                          <Key size={13} color="#60a5fa" />
-                          Meta User or Page Access Token
-                        </label>
-                        <a
-                          href="https://developers.facebook.com/tools/explorer/"
-                          target="_blank"
-                          rel="noreferrer"
-                          style={{ fontSize: '0.72rem', color: '#60a5fa', display: 'flex', alignItems: 'center', gap: 4, textDecoration: 'none' }}
-                        >
-                          <span>Graph API Explorer</span>
-                          <ExternalLink size={11} />
-                        </a>
-                      </div>
-                      <input
-                        type="password"
-                        placeholder="EAAB..."
-                        value={accessToken}
-                        onChange={(e) => setAccessToken(e.target.value)}
-                        className="input-text"
-                        style={{ fontFamily: 'var(--font-mono)', fontSize: '0.78rem' }}
-                        required
-                      />
-                      <p style={{ fontSize: '0.71rem', color: 'var(--text-tertiary)', marginTop: 4 }}>
-                        Permissions needed: <code>instagram_basic</code>, <code>instagram_manage_comments</code>, <code>instagram_manage_messages</code>.
-                      </p>
+                <form onSubmit={handleConnectToken} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                  <div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 5 }}>
+                      <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <Key size={13} color="#60a5fa" />
+                        Paste Your Meta / Instagram Access Token
+                      </label>
+                      <a
+                        href="https://developers.facebook.com/tools/explorer/"
+                        target="_blank"
+                        rel="noreferrer"
+                        style={{ fontSize: '0.72rem', color: '#60a5fa', display: 'flex', alignItems: 'center', gap: 4, textDecoration: 'none' }}
+                      >
+                        <span>Open Graph API Explorer</span>
+                        <ExternalLink size={11} />
+                      </a>
                     </div>
+                    <input
+                      type="password"
+                      placeholder="EAAB..."
+                      value={accessToken}
+                      onChange={(e) => setAccessToken(e.target.value)}
+                      className="input-text"
+                      style={{ fontFamily: 'var(--font-mono)', fontSize: '0.78rem' }}
+                      required
+                    />
+                  </div>
 
-                    {/* Collapsible Advanced inputs */}
-                    <div>
-                      <button
-                        type="button"
-                        onClick={() => setShowAdvanced(!showAdvanced)}
+                  {/* Collapsible Advanced inputs */}
+                  <div>
+                    <button
+                      type="button"
+                      onClick={() => setShowAdvanced(!showAdvanced)}
+                      style={{
+                        background: 'transparent',
+                        border: 'none',
+                        color: '#60a5fa',
+                        fontSize: '0.74rem',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 4,
+                        padding: 0
+                      }}
+                    >
+                      {showAdvanced ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                      <span>Optional: Auto-Extend to 60-Day Token or Set Instagram ID Manually</span>
+                    </button>
+
+                    {showAdvanced && (
+                      <div
                         style={{
-                          background: 'transparent',
-                          border: 'none',
-                          color: '#60a5fa',
-                          fontSize: '0.74rem',
-                          cursor: 'pointer',
+                          marginTop: 10,
+                          padding: 12,
+                          borderRadius: 8,
+                          background: 'rgba(0, 0, 0, 0.25)',
+                          border: '1px solid var(--border-subtle)',
                           display: 'flex',
-                          alignItems: 'center',
-                          gap: 4,
-                          padding: 0
+                          flexDirection: 'column',
+                          gap: 10
                         }}
                       >
-                        {showAdvanced ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-                        <span>Advanced: specify Instagram ID / Username manually</span>
-                      </button>
-
-                      {showAdvanced && (
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 10 }}>
+                        <div style={{ fontSize: '0.71rem', color: 'var(--text-tertiary)' }}>
+                          <strong>Auto-Extend Token to 60 Days:</strong> Provide your App ID &amp; App Secret (from <em>App Settings &gt; Basic</em>) and ReelFlow will automatically upgrade your 1-hour token into a 60-day token:
+                        </div>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
                           <div>
-                            <label style={{ fontSize: '0.7rem', color: 'var(--text-tertiary)' }}>Instagram User ID (Optional)</label>
+                            <label style={{ fontSize: '0.7rem', color: 'var(--text-tertiary)' }}>Meta App ID (Optional)</label>
+                            <input
+                              type="text"
+                              placeholder="e.g. 123456789012345"
+                              value={customAppId}
+                              onChange={(e) => setCustomAppId(e.target.value)}
+                              className="input-text"
+                              style={{ fontSize: '0.75rem', marginTop: 4 }}
+                            />
+                          </div>
+                          <div>
+                            <label style={{ fontSize: '0.7rem', color: 'var(--text-tertiary)' }}>Meta App Secret (Optional)</label>
+                            <input
+                              type="password"
+                              placeholder="App Secret..."
+                              value={customAppSecret}
+                              onChange={(e) => setCustomAppSecret(e.target.value)}
+                              className="input-text"
+                              style={{ fontSize: '0.75rem', marginTop: 4 }}
+                            />
+                          </div>
+                        </div>
+
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, borderTop: '1px solid var(--border-subtle)', paddingTop: 10 }}>
+                          <div>
+                            <label style={{ fontSize: '0.7rem', color: 'var(--text-tertiary)' }}>Instagram User ID (Auto-detected if blank)</label>
                             <input
                               type="text"
                               placeholder="178414..."
@@ -362,7 +431,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                             />
                           </div>
                           <div>
-                            <label style={{ fontSize: '0.7rem', color: 'var(--text-tertiary)' }}>Username (Optional)</label>
+                            <label style={{ fontSize: '0.7rem', color: 'var(--text-tertiary)' }}>Instagram Handle (Auto-detected if blank)</label>
                             <input
                               type="text"
                               placeholder="your_handle"
@@ -373,60 +442,25 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                             />
                           </div>
                         </div>
-                      )}
-                    </div>
-
-                    <button
-                      type="submit"
-                      disabled={isConnecting}
-                      className="btn-primary"
-                      style={{
-                        padding: '8px 16px',
-                        justifyContent: 'center',
-                        background: 'linear-gradient(135deg, #ec4899 0%, #8b5cf6 100%)',
-                        border: 'none'
-                      }}
-                    >
-                      {isConnecting ? 'Verifying & Connecting...' : 'Verify & Connect Account'}
-                    </button>
-                  </form>
-                ) : (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 12, textAlign: 'center', padding: '10px 0' }}>
-                    <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-                      Connect using standard Meta OAuth dialog. Requires your Meta App ID and App Secret in your backend environment variables.
-                    </p>
-                    {oauthData.configured && oauthData.oauth_url ? (
-                      <a
-                        href={oauthData.oauth_url}
-                        className="btn-primary"
-                        style={{
-                          padding: '9px 18px',
-                          textDecoration: 'none',
-                          justifyContent: 'center',
-                          background: 'linear-gradient(135deg, #1877f2 0%, #0d5cb6 100%)',
-                          border: 'none'
-                        }}
-                      >
-                        <InstagramIcon size={15} color="#ffffff" />
-                        <span>Continue with Facebook / Meta Login</span>
-                      </a>
-                    ) : (
-                      <div
-                        style={{
-                          padding: 12,
-                          borderRadius: 8,
-                          background: 'rgba(255, 255, 255, 0.03)',
-                          border: '1px dashed var(--border-subtle)',
-                          fontSize: '0.74rem',
-                          color: 'var(--text-tertiary)',
-                          textAlign: 'left'
-                        }}
-                      >
-                        <strong>META_APP_ID not set:</strong> Add <code>META_APP_ID</code> and <code>META_APP_SECRET</code> to your Render environment variables to activate one-click OAuth login, or use the <strong>Direct Token</strong> tab above!
                       </div>
                     )}
                   </div>
-                )}
+
+                  <button
+                    type="submit"
+                    disabled={isConnecting}
+                    className="btn-primary"
+                    style={{
+                      padding: '9px 16px',
+                      justifyContent: 'center',
+                      background: 'linear-gradient(135deg, #ec4899 0%, #8b5cf6 100%)',
+                      border: 'none',
+                      fontWeight: 600
+                    }}
+                  >
+                    {isConnecting ? 'Verifying & Connecting...' : 'Verify Token & Connect Instagram'}
+                  </button>
+                </form>
               </div>
             </div>
           )}
@@ -435,10 +469,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
               <Globe size={15} color="#60a5fa" />
-              <h4 style={{ fontSize: '0.86rem', fontWeight: 600 }}>Meta App Webhook Subscription</h4>
+              <h4 style={{ fontSize: '0.86rem', fontWeight: 600 }}>Webhook Configuration (For Real-Time Comments)</h4>
             </div>
             <p style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
-              In your Meta Developer Console under <strong>Instagram &gt; Webhooks</strong>, subscribe to the <code className="mono-chip">comments</code> field with these credentials:
+              In your Meta App Dashboard under <strong>Webhooks &gt; Instagram</strong>, paste this Callback URL and Verify Token, then subscribe to <code className="mono-chip">comments</code> and <code className="mono-chip">messages</code>:
             </p>
 
             {/* Callback URL */}
@@ -505,7 +539,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           >
             <Shield size={18} color="#60a5fa" style={{ flexShrink: 0, marginTop: 1 }} />
             <div>
-              <strong style={{ color: 'var(--text-primary)' }}>Encrypted Credential Vault:</strong> OAuth access tokens are encrypted at rest using symmetric Fernet (AES-128-CBC + HMAC) before persisting to storage.
+              <strong style={{ color: 'var(--text-primary)' }}>Encrypted Credential Vault:</strong> Access tokens are encrypted at rest using symmetric Fernet (AES-128-CBC + HMAC) before persisting to storage.
             </div>
           </div>
         </div>

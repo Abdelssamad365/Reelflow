@@ -30,3 +30,5 @@ class ConnectAccountRequest(BaseModel):
     access_token: Optional[str] = None
     username: Optional[str] = None
     instagram_user_id: Optional[str] = None
+    app_id: Optional[str] = None
+    app_secret: Optional[str] = None

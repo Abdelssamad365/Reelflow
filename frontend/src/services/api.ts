@@ -37,7 +37,14 @@ export const api = {
   // Auth & Account
   getAccountStatus: () => fetchJson<InstagramAccount>('/auth/status'),
   getOAuthUrl: () => fetchJson<{ configured: boolean; oauth_url: string | null }>('/auth/oauth-url'),
-  connectAccount: (data: { code?: string; access_token?: string; username?: string; instagram_user_id?: string }) =>
+  connectAccount: (data: {
+    code?: string;
+    access_token?: string;
+    username?: string;
+    instagram_user_id?: string;
+    app_id?: string;
+    app_secret?: string;
+  }) =>
     fetchJson<InstagramAccount>('/auth/connect', {
       method: 'POST',
       body: JSON.stringify(data),
