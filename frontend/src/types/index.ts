@@ -71,6 +71,7 @@ export interface OverviewMetrics {
   public_replies_sent: number;
   dms_sent: number;
   resources_delivered: number;
+  link_clicks: number;
   failed_actions: number;
   active_automations_count: number;
   total_reels_count: number;

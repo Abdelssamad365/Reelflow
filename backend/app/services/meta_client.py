@@ -151,7 +151,7 @@ class MetaApiClient:
                     "https://graph.instagram.com/me",
                     params={
                         "access_token": final_token,
-                        "fields": "id,username,account_type,profile_picture_url"
+                        "fields": "id,user_id,username,account_type,profile_picture_url"
                     }
                 )
                 if ig_me.is_success:
@@ -159,7 +159,9 @@ class MetaApiClient:
                     return {
                         "access_token": final_token,
                         "expires_in": expires_in,
-                        "instagram_user_id": data.get("id"),
+                        # user_id is the professional account ID that webhooks send as entry.id;
+                        # id is app-scoped and won't match incoming events.
+                        "instagram_user_id": data.get("user_id") or data.get("id"),
                         "username": data.get("username", custom_username or "instagram_user"),
                         "name": custom_username or data.get("username"),
                         "profile_picture_url": data.get("profile_picture_url")
@@ -358,43 +360,64 @@ class MetaApiClient:
             resp.raise_for_status()
             return resp.json()
 
-    async def send_private_reply_dm(
-        self,
-        instagram_user_id: str,
-        comment_id: str,
-        message_text: str,
-        access_token: str,
-        quick_replies: Optional[List[str]] = None
+    @staticmethod
+    def build_message(
+        text: str,
+        quick_replies: Optional[List[Any]] = None,
+        buttons: Optional[List[Dict[str, str]]] = None,
     ) -> Dict[str, Any]:
         """
-        Sends an official Instagram Direct Message in response to a comment.
-        Uses POST /{instagram_user_id}/messages with recipient: {"comment_id": comment_id}.
+        Text message (optionally with quick replies), or a button template when
+        link buttons are given: {"title": ..., "url": ...}, max 3 per Meta.
+        Quick replies are plain titles or (title, payload) tuples.
         """
+        if buttons:
+            return {
+                "attachment": {
+                    "type": "template",
+                    "payload": {
+                        "template_type": "button",
+                        "text": text[:640],
+                        "buttons": [
+                            {"type": "web_url", "url": b["url"], "title": b["title"][:20]}
+                            for b in buttons[:3]
+                        ],
+                    },
+                }
+            }
+
+        message: Dict[str, Any] = {"text": text}
+        if quick_replies:
+            items = []
+            for qr in quick_replies[:13]:
+                title, payload = qr if isinstance(qr, tuple) else (qr, f"ACTION_{qr.upper().replace(' ', '_')}")
+                items.append({"content_type": "text", "title": title[:20], "payload": payload})
+            message["quick_replies"] = items
+        return message
+
+    async def send_dm(
+        self,
+        instagram_user_id: str,
+        access_token: str,
+        recipient: Dict[str, str],
+        text: str,
+        quick_replies: Optional[List[Any]] = None,
+        buttons: Optional[List[Dict[str, str]]] = None,
+    ) -> Dict[str, Any]:
+        """
+        Sends an Instagram DM via POST /{instagram_user_id}/messages.
+        recipient is {"comment_id": ...} for a private reply to a comment (one per comment),
+        or {"id": IGSID} for follow-ups inside the 24h window the user opened.
+        """
+        payload = {"recipient": recipient, "message": self.build_message(text, quick_replies, buttons)}
+
         if self.mock_mode:
             return {
                 "recipient_id": "mock_recipient_999",
                 "message_id": f"mid.mock_dm_{int(time.time()*1000)}",
-                "success": True
+                "success": True,
+                "payload": payload,
             }
-
-        payload: Dict[str, Any] = {
-            "recipient": {
-                "comment_id": comment_id
-            },
-            "message": {
-                "text": message_text
-            }
-        }
-
-        if quick_replies and len(quick_replies) > 0:
-            payload["message"]["quick_replies"] = [
-                {
-                    "content_type": "text",
-                    "title": title[:20],  # Meta max 20 chars
-                    "payload": f"ACTION_{title.upper().replace(' ', '_')}"
-                }
-                for title in quick_replies[:10]  # Meta max 13 items
-            ]
 
         async with httpx.AsyncClient(timeout=10.0) as client:
             resp = await client.post(

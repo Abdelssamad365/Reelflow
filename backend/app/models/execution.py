@@ -61,3 +61,13 @@ class AutomationExecution(Base):
     # Relationships
     automation = relationship("Automation", back_populates="executions")
     comment_event = relationship("CommentEvent", back_populates="executions")
+
+
+class LinkClick(Base):
+    """One row per tap on a tracked /r/ link sent in a DM."""
+    __tablename__ = "link_clicks"
+
+    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    resource_id = Column(String, ForeignKey("resources.id", ondelete="CASCADE"), nullable=False, index=True)
+    execution_id = Column(String, ForeignKey("automation_executions.id", ondelete="SET NULL"), nullable=True, index=True)
+    clicked_at = Column(DateTime, default=utcnow)

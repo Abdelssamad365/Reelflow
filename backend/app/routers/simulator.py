@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models.account import InstagramAccount
-from app.schemas.webhook import SimulateCommentRequest
+from app.schemas.webhook import SimulateCommentRequest, SimulateGateTapRequest
 from app.services.execution_engine import execution_engine
 
 router = APIRouter(prefix="/api/simulator", tags=["Local Simulator"])
@@ -43,3 +43,19 @@ async def simulate_comment_event(payload: SimulateCommentRequest, db: Session = 
         "simulated_comment_id": comment_id,
         "result": result
     }
+
+
+@router.post("/gate-tap")
+async def simulate_gate_tap(payload: SimulateGateTapRequest, db: Session = Depends(get_db)):
+    """
+    Simulates the commenter tapping "I've followed" in the gate DM,
+    which delivers the link buttons (same code path as the real messaging webhook).
+    """
+    account = db.query(InstagramAccount).first()
+    if not account:
+        raise HTTPException(status_code=400, detail="Please connect an Instagram account first")
+
+    result = await execution_engine.deliver_gated_resources(
+        db=db, account=account, execution_id=payload.execution_id, recipient_igsid="sim_recipient"
+    )
+    return {"success": result["status"] in ("DELIVERED", "ALREADY_DELIVERED"), "result": result}

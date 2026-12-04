@@ -9,6 +9,7 @@ class OverviewMetrics(BaseModel):
     public_replies_sent: int = 0
     dms_sent: int = 0
     resources_delivered: int = 0
+    link_clicks: int = 0
     failed_actions: int = 0
     active_automations_count: int = 0
     total_reels_count: int = 0

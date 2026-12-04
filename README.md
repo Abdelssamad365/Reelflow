@@ -120,7 +120,8 @@ Copy `backend/.env.example` to `backend/.env`:
 
 | Variable | Description | Default |
 |---|---|---|
-| `TOKEN_ENCRYPTION_KEY` | Fernet 32-byte urlsafe base64 key | Pre-generated default |
+| `TOKEN_ENCRYPTION_KEY` | Fernet 32-byte urlsafe base64 key | **Required**, no default |
+| `PUBLIC_BASE_URL` | Public backend URL, enables click-tracked links in DMs | empty (no tracking) |
 | `DATABASE_URL` | SQLAlchemy database connection string | `sqlite:///./reelflow.db` |
 | `META_APP_ID` | Meta Developer App ID | Required for real API |
 | `META_APP_SECRET` | Meta Developer App Secret | Required for signature check |
@@ -138,7 +139,7 @@ When deploying to production or testing with a public tunnel (`ngrok` or Cloudfl
    - Go to **Instagram** &gt; **Webhooks**.
    - Set **Callback URL** to `https://your-domain.com/api/webhooks/instagram`.
    - Set **Verify Token** to your configured `META_WEBHOOK_VERIFY_TOKEN`.
-   - Subscribe to the `comments` and `messages` fields.
+   - Subscribe to the `comments`, `messages` and `messaging_postbacks` fields (`messages` delivers the follower-gate button taps).
 3. Switch `MOCK_META_API=false` in `backend/.env`.
 
 ---

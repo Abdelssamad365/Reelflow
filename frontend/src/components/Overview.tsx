@@ -41,6 +41,7 @@ export const Overview: React.FC<OverviewProps> = ({
   const publicReplies = metrics?.public_replies_sent ?? 0;
   const dmsSent = metrics?.dms_sent ?? 0;
   const resourcesDelivered = metrics?.resources_delivered ?? 0;
+  const linkClicks = metrics?.link_clicks ?? 0;
 
   const cards = [
     {
@@ -76,7 +77,7 @@ export const Overview: React.FC<OverviewProps> = ({
       value: resourcesDelivered,
       icon: Link2,
       accent: false,
-      sub: 'Verified link conversions'
+      sub: `${linkClicks} link clicks`
     },
     {
       title: 'Active Automations',

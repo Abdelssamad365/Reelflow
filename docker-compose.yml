@@ -11,7 +11,8 @@ services:
       - PORT=8000
       - DEBUG=false
       - DATABASE_URL=sqlite:///./reelflow.db
-      - TOKEN_ENCRYPTION_KEY=${TOKEN_ENCRYPTION_KEY:-W3uJ4aQ0xV4nZ_zQe6Z3m7U2l1p8A9y0c7D6f5g4h3I=}
+      - TOKEN_ENCRYPTION_KEY=${TOKEN_ENCRYPTION_KEY:?Set TOKEN_ENCRYPTION_KEY (see backend/.env.example)}
+      - PUBLIC_BASE_URL=${PUBLIC_BASE_URL:-}
       - META_APP_ID=${META_APP_ID:-}
       - META_APP_SECRET=${META_APP_SECRET:-}
       - META_WEBHOOK_VERIFY_TOKEN=${META_WEBHOOK_VERIFY_TOKEN:-reelflow_verify_token_secure_123}

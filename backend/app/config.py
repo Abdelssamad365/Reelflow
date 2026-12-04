@@ -8,7 +8,9 @@ class Settings(BaseSettings):
     DEBUG: bool = True
     PORT: int = 8000
     SECRET_KEY: str = "dev-secret-key-reelflow-automation-32chars-minimum"
-    TOKEN_ENCRYPTION_KEY: str = "W3uJ4aQ0xV4nZ_zQe6Z3m7U2l1p8A9y0c7D6f5g4h3I="
+    # Required, no default: a key committed to the repo protects nothing.
+    # Generate: python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+    TOKEN_ENCRYPTION_KEY: str
 
     DATABASE_URL: str = "sqlite:///./reelflow.db"
 
@@ -17,6 +19,10 @@ class Settings(BaseSettings):
     META_APP_SECRET: str = ""
     META_WEBHOOK_VERIFY_TOKEN: str = "reelflow_verify_token_secure_123"
     META_REDIRECT_URI: str = "http://localhost:8000/api/auth/meta/callback"
+
+    # Public URL of this backend (e.g. https://api.example.com). Enables tracked /r/ links
+    # in DMs; when empty, buttons point straight at the destination and clicks aren't counted.
+    PUBLIC_BASE_URL: str = ""
 
     # Optional Admin Password to lock the single-user dashboard
     ADMIN_PASSWORD: str = ""

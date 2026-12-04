@@ -7,7 +7,7 @@ from app.config import settings
 from app.database import get_db
 from app.models.account import InstagramAccount, get_system_setting, set_system_setting
 from app.utils.security import verify_webhook_signature
-from app.services.execution_engine import execution_engine
+from app.services.execution_engine import execution_engine, GATE_PAYLOAD_PREFIX
 from app.services.token_vault import token_vault
 
 router = APIRouter(prefix="/api/webhooks", tags=["Meta Webhooks"])
@@ -98,9 +98,11 @@ async def handle_meta_webhook(
     """
     raw_body = await request.body()
 
-    # Validate signature in production mode if App Secret is configured
-    active_app_secret = _get_active_app_secret(db)
-    if not settings.MOCK_META_API and active_app_secret:
+    # Outside mock mode every event must be signed: unsigned events could make us DM anyone.
+    if not settings.MOCK_META_API:
+        active_app_secret = _get_active_app_secret(db)
+        if not active_app_secret:
+            raise HTTPException(status_code=403, detail="App Secret not configured; cannot verify webhook signature")
         if not verify_webhook_signature(raw_body, x_hub_signature_256, active_app_secret):
             raise HTTPException(status_code=403, detail="Invalid X-Hub-Signature-256")
 
@@ -123,12 +125,30 @@ async def handle_meta_webhook(
     for entry in entries:
         ig_user_id = entry.get("id")
         account = db.query(InstagramAccount).filter(InstagramAccount.instagram_user_id == ig_user_id).first()
-        if not account:
-            # Fall back to active account if only one is connected
+        if not account and db.query(InstagramAccount).count() == 1:
+            # ponytail: single-account installs may have stored an app-scoped ID that differs
+            # from entry.id; events are signed, so they're ours. Delete in Phase 1 (multi-tenant).
             account = db.query(InstagramAccount).first()
 
         if not account:
+            results.append({"status": "IGNORED", "reason": f"Unknown Instagram account {ig_user_id}"})
             continue
+
+        # Messaging events: quick-reply taps and postbacks (the follower-gate "I've followed" button)
+        for event in entry.get("messaging", []):
+            message = event.get("message") or {}
+            if message.get("is_echo"):
+                continue
+            payload_str = (message.get("quick_reply") or {}).get("payload")                 or (event.get("postback") or {}).get("payload") or ""
+            sender_id = (event.get("sender") or {}).get("id")
+            if payload_str.startswith(GATE_PAYLOAD_PREFIX) and sender_id:
+                res = await execution_engine.deliver_gated_resources(
+                    db=db,
+                    account=account,
+                    execution_id=payload_str[len(GATE_PAYLOAD_PREFIX):],
+                    recipient_igsid=sender_id
+                )
+                results.append(res)
 
         for change in entry.get("changes", []):
             if change.get("field") == "comments":

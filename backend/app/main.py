@@ -1,11 +1,15 @@
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
+from typing import Optional
+from fastapi import FastAPI, Request, Depends, HTTPException
+from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.database import engine, Base, SessionLocal
+from app.database import engine, Base, SessionLocal, get_db
 import app.models  # Ensures all models are imported and registered on Base
+from app.models import Resource, AutomationExecution, LinkClick
+from app.services.execution_engine import destination_url
 
 from app.routers import auth, media, automations, webhooks, simulator, analytics
 
@@ -70,6 +74,18 @@ app.include_router(automations.router)
 app.include_router(webhooks.router)
 app.include_router(simulator.router)
 app.include_router(analytics.router)
+
+
+@app.get("/r/{resource_id}")
+def track_link_click(resource_id: str, e: Optional[str] = None, db: Session = Depends(get_db)):
+    """Public redirect behind DM link buttons: logs the click, then sends the user on."""
+    resource = db.query(Resource).filter(Resource.id == resource_id).first()
+    if not resource:
+        raise HTTPException(status_code=404, detail="Link not found")
+    execution_exists = e and db.query(AutomationExecution.id).filter(AutomationExecution.id == e).first()
+    db.add(LinkClick(resource_id=resource.id, execution_id=e if execution_exists else None))
+    db.commit()
+    return RedirectResponse(url=destination_url(resource), status_code=302)
 
 
 @app.get("/health")

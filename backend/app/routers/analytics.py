@@ -7,7 +7,7 @@ from app.database import get_db
 from app.models.account import InstagramAccount
 from app.models.media import Media
 from app.models.automation import Automation
-from app.models.execution import CommentEvent, AutomationExecution
+from app.models.execution import CommentEvent, AutomationExecution, LinkClick
 from app.schemas.analytics import OverviewMetrics, ActivityLogsResponse, ActivityLogItem
 
 router = APIRouter(prefix="/api/analytics", tags=["Analytics & Activity Logs"])
@@ -39,6 +39,8 @@ def get_overview_metrics(db: Session = Depends(get_db)):
         AutomationExecution.resource_delivered == True
     ).count()
 
+    link_clicks = db.query(LinkClick).count()
+
     failed_actions = db.query(AutomationExecution).filter(
         AutomationExecution.status == "FAILED"
     ).count()
@@ -51,6 +53,7 @@ def get_overview_metrics(db: Session = Depends(get_db)):
         public_replies_sent=public_replies,
         dms_sent=dms_sent,
         resources_delivered=resources_delivered,
+        link_clicks=link_clicks,
         failed_actions=failed_actions,
         active_automations_count=active_automations,
         total_reels_count=total_reels,

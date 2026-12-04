@@ -41,3 +41,7 @@ class SimulateCommentRequest(BaseModel):
     commenter_id: Optional[str] = "999888777"
     custom_comment_id: Optional[str] = None
     is_own_account: bool = False
+
+
+class SimulateGateTapRequest(BaseModel):
+    execution_id: str

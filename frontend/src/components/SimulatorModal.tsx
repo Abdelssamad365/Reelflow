@@ -61,6 +61,21 @@ export const SimulatorModal: React.FC<SimulatorModalProps> = ({
     }
   };
 
+  const handleGateTap = async () => {
+    setIsRunning(true);
+    setError(null);
+    try {
+      const resp = await api.simulateGateTap(result.execution_id);
+      if (!resp.success) throw new Error(resp.result.error || resp.result.reason || 'Link delivery failed');
+      setResult({ ...result, awaiting_gate_tap: false, actions_succeeded: [...result.actions_succeeded, 'RESOURCE_DELIVERY'] });
+      onExecutionCompleted();
+    } catch (err: any) {
+      setError(err.message || 'Link delivery failed');
+    } finally {
+      setIsRunning(false);
+    }
+  };
+
   const presets = ['PLAYBOOK', 'GUIDE', 'Send me the link!', 'What is the price?', 'Awesome video!'];
 
   return (
@@ -242,6 +257,17 @@ export const SimulatorModal: React.FC<SimulatorModalProps> = ({
                       ✓ {act}
                     </span>
                   ))}
+                </div>
+              )}
+
+              {result.awaiting_gate_tap && (
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 10 }}>
+                  <span style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
+                    Follow-gate DM sent. The links go out when the commenter taps the button.
+                  </span>
+                  <button onClick={handleGateTap} disabled={isRunning} className="btn-outline">
+                    Simulate “I've followed” tap
+                  </button>
                 </div>
               )}
             </div>

@@ -1,3 +1,14 @@
+import os
+import tempfile
+
+# Must run before any app import: env vars override backend/.env, so tests never touch
+# the real database, real Meta API, or the dashboard password.
+os.environ["DATABASE_URL"] = "sqlite:///" + os.path.join(tempfile.mkdtemp(), "test.db")
+os.environ["MOCK_META_API"] = "true"
+os.environ["ADMIN_PASSWORD"] = ""
+os.environ["PUBLIC_BASE_URL"] = ""
+os.environ.setdefault("TOKEN_ENCRYPTION_KEY", "Zk1PQ3B0bHVsY3ZQUjJ6c0Y0b0VzNnJ6dGVzdGtleTA=")
+
 import pytest
 from app.config import settings
 from app.services.meta_client import meta_client

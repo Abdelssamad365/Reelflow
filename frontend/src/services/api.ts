@@ -170,4 +170,10 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+
+  simulateGateTap: (executionId: string) =>
+    fetchJson<{ success: boolean; result: any }>('/simulator/gate-tap', {
+      method: 'POST',
+      body: JSON.stringify({ execution_id: executionId }),
+    }),
 };
