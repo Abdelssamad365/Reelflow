@@ -23,6 +23,8 @@ const OAUTH_ERRORS: Record<string, string> = {
   expired: 'That connection link expired. Try connecting again.',
   forbidden: "You don't have access to that workspace.",
   exchange_failed: "Instagram didn't accept the connection. Try connecting again.",
+  personal_account:
+    'That Instagram account is personal. Switch it to a professional account in the Instagram app (Settings > Account type and tools), then connect again.',
 }
 
 function Wordmark() {

@@ -3,6 +3,7 @@ from datetime import datetime, timezone, timedelta
 from typing import Optional
 from urllib.parse import urlencode
 
+import httpx
 import jwt
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import RedirectResponse
@@ -14,7 +15,7 @@ from app.database import get_db
 from app.models import InstagramAccount, Workspace, User, Membership
 from app.models.account import workspace_account
 from app.schemas.account import InstagramAccountResponse, ConnectAccountRequest
-from app.services.meta_client import meta_client
+from app.services.meta_client import meta_client, NotProfessionalAccount
 from app.services.token_vault import token_vault
 
 router = APIRouter(prefix="/api/auth", tags=["Instagram Account"])
@@ -107,6 +108,8 @@ async def meta_oauth_callback(
     try:
         data = await meta_client.exchange_instagram_code(code.removesuffix("#_"))
         _save_account(db, is_member.workspace, data)
+    except NotProfessionalAccount:
+        return RedirectResponse(url=f"{frontend}/?oauth_error=personal_account")
     except HTTPException as e:
         return RedirectResponse(url=f"{frontend}/?{urlencode({'oauth_error': e.detail})}")
     except Exception:
@@ -130,8 +133,10 @@ async def connect_account(
             custom_ig_id=request.instagram_user_id,
             custom_username=request.username,
         )
-    except Exception as e:
-        raise HTTPException(status_code=400, detail=f"Account verification failed: {str(e)}")
+    except ValueError as e:  # includes NotProfessionalAccount; messages are written for the user
+        raise HTTPException(status_code=400, detail=str(e))
+    except httpx.HTTPError:
+        raise HTTPException(status_code=502, detail="Couldn't reach Instagram. Try again in a moment.")
     if settings.MOCK_META_API:
         data["instagram_user_id"] = f"mock_{ws.id}"
     return _save_account(db, ws, data)

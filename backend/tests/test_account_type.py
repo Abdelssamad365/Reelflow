@@ -1,0 +1,85 @@
+"""Only Instagram Business/Creator accounts can connect; never a personal IG or Facebook profile."""
+from urllib.parse import urlsplit, parse_qs
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+from app.main import app as fastapi_app
+from app.services import meta_client as mc
+from app.services.meta_client import MetaApiClient, NotProfessionalAccount
+from tests.conftest import auth_headers
+
+
+def fake_graph(monkeypatch, routes: dict):
+    """Serve canned Graph API responses by path; record every path requested."""
+    seen = []
+
+    def handler(request: httpx.Request):
+        seen.append(request.url.path)
+        for suffix, body in routes.items():
+            if request.url.path.endswith(suffix):
+                return httpx.Response(200, json=body)
+        return httpx.Response(400, json={"error": {"message": "not faked"}})
+
+    real = httpx.AsyncClient
+    monkeypatch.setattr(mc.httpx, "AsyncClient", lambda **kw: real(transport=httpx.MockTransport(handler), **kw))
+    return seen
+
+
+@pytest.mark.asyncio
+async def test_personal_instagram_account_is_rejected(monkeypatch):
+    fake_graph(monkeypatch, {"/me": {"user_id": "1", "username": "maya", "account_type": "PERSONAL"}})
+    with pytest.raises(NotProfessionalAccount, match="@maya is a personal Instagram account"):
+        await MetaApiClient(mock_mode=False).resolve_account_from_token("IGtoken")
+
+
+@pytest.mark.asyncio
+async def test_business_instagram_account_connects_with_its_professional_id(monkeypatch):
+    fake_graph(monkeypatch, {"/me": {"id": "app-scoped", "user_id": "178414", "username": "shop", "account_type": "BUSINESS"}})
+    data = await MetaApiClient(mock_mode=False).resolve_account_from_token("IGtoken")
+    assert data["instagram_user_id"] == "178414" and data["username"] == "shop"
+
+
+@pytest.mark.asyncio
+async def test_facebook_token_never_falls_back_to_the_personal_profile(monkeypatch):
+    # A Facebook token whose Pages have no linked Instagram account
+    seen = fake_graph(monkeypatch, {"/me/accounts": {"data": [{"id": "p1", "name": "My Page"}]}})
+    with pytest.raises(NotProfessionalAccount, match="No Instagram Business or Creator account"):
+        await MetaApiClient(mock_mode=False).resolve_account_from_token("EAAtoken")
+    assert not any(path.endswith("/me") for path in seen), "must not read the personal Facebook profile"
+
+
+@pytest.mark.asyncio
+async def test_facebook_token_uses_the_instagram_account_linked_to_a_page(monkeypatch):
+    fake_graph(monkeypatch, {"/me/accounts": {"data": [
+        {"id": "p1", "name": "Other Page"},
+        {"id": "p2", "name": "Brand", "access_token": "page-token",
+         "instagram_business_account": {"id": "178999", "username": "brand"}},
+    ]}})
+    data = await MetaApiClient(mock_mode=False).resolve_account_from_token("EAAtoken")
+    assert (data["instagram_user_id"], data["username"], data["access_token"]) == ("178999", "brand", "page-token")
+
+
+@pytest.mark.asyncio
+async def test_unknown_instagram_id_is_not_trusted(monkeypatch):
+    fake_graph(monkeypatch, {"/me/accounts": {"data": [
+        {"id": "p2", "instagram_business_account": {"id": "178999", "username": "brand"}}]}})
+    with pytest.raises(NotProfessionalAccount):
+        await MetaApiClient(mock_mode=False).resolve_account_from_token("EAAtoken", custom_ig_id="someone-else")
+
+
+def test_connect_routes_explain_personal_accounts(monkeypatch):
+    async def personal(*args, **kwargs):
+        raise NotProfessionalAccount("@maya is a personal Instagram account. Switch it ...")
+
+    monkeypatch.setattr(mc.meta_client, "resolve_account_from_token", personal)
+    monkeypatch.setattr(mc.meta_client, "exchange_instagram_code", personal)
+    client = TestClient(fastapi_app, headers=auth_headers(), follow_redirects=False)
+
+    res = client.post("/api/auth/connect", json={"access_token": "IGtoken"})
+    assert res.status_code == 400 and res.json()["detail"].startswith("@maya is a personal Instagram account")
+
+    callback = urlsplit(client.get("/api/auth/oauth-url").json()["oauth_url"])
+    res = client.get(callback.path, params={k: v[0] for k, v in parse_qs(callback.query).items()})
+    assert res.headers["location"].endswith("oauth_error=personal_account")
