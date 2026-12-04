@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import List, Optional
+from typing import List, Literal, Optional
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -28,6 +28,7 @@ class AutomationBase(BaseModel):
     media_id: Optional[str] = None  # Specific Reel media_id, or None for account-wide default
     status: str = "ACTIVE"
     priority: int = 0
+    channel: Literal["comment", "dm", "story_mention"] = "comment"
 
     # Triggers
     trigger_type: str = "CONTAINS_ANY"  # EXACT_KEYWORD, CONTAINS_ANY, CONTAINS_ALL, ANY_COMMENT, REGEX
@@ -48,6 +49,15 @@ class AutomationBase(BaseModel):
     follower_gate_policy: str = "SELF_ATTESTATION"  # SKIP, SELF_ATTESTATION, VERIFIED_WHEN_SUPPORTED, MANUAL
     follower_prompt_text: Optional[str] = "Follow our account to support us, then tap below to continue!"
 
+    # Email capture
+    collect_email: bool = False
+    email_prompt_text: Optional[str] = None
+
+    # Follow-up if the link wasn't tapped
+    follow_up_enabled: bool = False
+    follow_up_after_hours: int = Field(default=4, ge=1, le=23)  # must land inside Meta's 24h window
+    follow_up_text: Optional[str] = None
+
     # Cooldown & Limits
     cooldown_seconds: int = 0
     daily_action_limit: Optional[int] = None
@@ -62,6 +72,7 @@ class AutomationUpdate(BaseModel):
     media_id: Optional[str] = None
     status: Optional[str] = None
     priority: Optional[int] = None
+    channel: Optional[Literal["comment", "dm", "story_mention"]] = None
 
     trigger_type: Optional[str] = None
     keywords: Optional[List[str]] = None
@@ -77,6 +88,12 @@ class AutomationUpdate(BaseModel):
 
     follower_gate_policy: Optional[str] = None
     follower_prompt_text: Optional[str] = None
+
+    collect_email: Optional[bool] = None
+    email_prompt_text: Optional[str] = None
+    follow_up_enabled: Optional[bool] = None
+    follow_up_after_hours: Optional[int] = Field(default=None, ge=1, le=23)
+    follow_up_text: Optional[str] = None
 
     cooldown_seconds: Optional[int] = None
     daily_action_limit: Optional[int] = None

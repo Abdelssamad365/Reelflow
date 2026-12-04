@@ -12,6 +12,7 @@ import { AutomationsPage } from '@/pages/Automations'
 import { AutomationEditorPage } from '@/pages/AutomationEditor'
 import { ActivityPage } from '@/pages/Activity'
 import { SettingsPage } from '@/pages/Settings'
+import { ContactsPage } from '@/pages/Contacts'
 
 const router = createBrowserRouter([
   {
@@ -24,6 +25,7 @@ const router = createBrowserRouter([
       { path: 'automations/new', element: <AutomationEditorPage /> },
       { path: 'automations/:id', element: <AutomationEditorPage /> },
       { path: 'activity', element: <ActivityPage /> },
+      { path: 'contacts', element: <ContactsPage /> },
       { path: 'settings', element: <SettingsPage /> },
     ],
   },

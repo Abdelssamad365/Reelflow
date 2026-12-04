@@ -41,6 +41,7 @@ export interface Automation {
   name: string;
   status: 'ACTIVE' | 'PAUSED' | 'DRAFT' | 'ERROR';
   priority: number;
+  channel: 'comment' | 'dm' | 'story_mention';
 
   trigger_type: 'EXACT_KEYWORD' | 'CONTAINS_ANY' | 'CONTAINS_ALL' | 'ANY_COMMENT' | 'REGEX';
   keywords: string[];
@@ -56,6 +57,12 @@ export interface Automation {
 
   follower_gate_policy: 'SKIP' | 'SELF_ATTESTATION' | 'VERIFIED_WHEN_SUPPORTED' | 'MANUAL';
   follower_prompt_text?: string;
+
+  collect_email: boolean;
+  email_prompt_text?: string | null;
+  follow_up_enabled: boolean;
+  follow_up_after_hours: number;
+  follow_up_text?: string | null;
 
   cooldown_seconds: number;
   daily_action_limit?: number;
@@ -122,4 +129,27 @@ export interface Me {
   id: string;
   email: string | null;
   workspaces: Workspace[];
+}
+
+export interface Contact {
+  id: string;
+  username: string | null;
+  email: string | null;
+  email_captured_at: string | null;
+  last_automation: string | null;
+  first_seen_at: string;
+  last_seen_at: string;
+}
+
+export interface AutomationStats {
+  triggered: number;
+  links_sent: number;
+  link_taps: number;
+  emails: number;
+}
+
+export interface WorkspaceSettings {
+  id: string;
+  name: string;
+  webhook_url: string | null;
 }

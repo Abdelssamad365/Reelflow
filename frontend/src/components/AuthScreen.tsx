@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { supabase, supabaseConfigured } from '@/services/supabase'
+import { authClient, authConfigured, notifyAuthChanged } from '@/services/auth'
 import { Button } from '@/components/ui/button'
 import { Input, Label } from '@/components/ui/input'
 
@@ -16,13 +16,19 @@ export function AuthScreen() {
     setBusy(true)
     setError(null)
     setNotice(null)
-    const { data, error: err } =
-      mode === 'signin'
-        ? await supabase.auth.signInWithPassword({ email, password })
-        : await supabase.auth.signUp({ email, password, options: { emailRedirectTo: window.location.origin } })
-    setBusy(false)
-    if (err) setError(err.message)
-    else if (mode === 'signup' && !data.session) setNotice(`We sent a confirmation link to ${email}. Open it, then sign in.`)
+    try {
+      const { data, error: err } =
+        mode === 'signin'
+          ? await authClient.signIn.email({ email, password })
+          : await authClient.signUp.email({ email, password, name: email.split('@')[0] })
+      if (err) setError(err.message || (mode === 'signin' ? 'Wrong email or password.' : "Couldn't create the account."))
+      else if (data?.user) notifyAuthChanged()
+      else setNotice(`Check ${email} for a verification code, then sign in.`)
+    } catch {
+      setError("Couldn't reach the sign-in service. Check your connection and try again.")
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
@@ -44,11 +50,11 @@ export function AuthScreen() {
       </div>
 
       <div className="grid place-items-center p-6">
-        {!supabaseConfigured ? (
+        {!authConfigured ? (
           <div className="max-w-sm">
             <h1 className="text-lg font-semibold">Sign-in isn't set up yet</h1>
             <p className="mt-2 text-sm text-muted-foreground">
-              Add <code>VITE_SUPABASE_URL</code> and <code>VITE_SUPABASE_PUBLISHABLE_KEY</code> to <code>frontend/.env</code>,
+              Add <code>VITE_NEON_AUTH_URL</code> (the Base URL from <code>neon neon-auth status</code>) to <code>frontend/.env</code>,
               then restart the dev server.
             </p>
           </div>

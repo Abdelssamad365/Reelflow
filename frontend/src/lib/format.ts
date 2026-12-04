@@ -28,10 +28,10 @@ export function describeOutcome(item: ActivityLogItem): { label: string; tone: '
   return { label: 'Skipped', tone: 'paused' }
 }
 
-export function describeTrigger(a: Pick<Automation, 'trigger_type' | 'keywords'>): string {
-  if (a.trigger_type === 'ANY_COMMENT') return 'Any comment'
+export function describeTrigger(a: Pick<Automation, 'trigger_type' | 'keywords' | 'channel'>): string {
+  if (a.trigger_type === 'ANY_COMMENT') return a.channel === 'dm' ? 'Any message' : 'Any comment'
   const words = a.keywords.filter(Boolean).map((k) => `“${k}”`)
   if (!words.length) return 'No keyword yet'
   const joiner = a.trigger_type === 'CONTAINS_ALL' ? ' and ' : ' or '
-  return `Comments with ${words.join(joiner)}`
+  return `${a.channel === 'dm' ? 'Messages' : 'Comments'} with ${words.join(joiner)}`
 }

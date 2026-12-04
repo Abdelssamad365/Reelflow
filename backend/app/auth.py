@@ -1,9 +1,12 @@
-"""Supabase-backed authentication and workspace (tenant) resolution.
+"""Neon Auth (managed Better Auth) sessions and workspace (tenant) resolution.
 
-Every tenant-scoped route depends on get_workspace; queries then filter by ws.id.
+The browser gets a short-lived EdDSA JWT from Neon Auth and sends it as a Bearer token;
+we verify it against Neon Auth's JWKS. Every tenant-scoped route depends on get_workspace;
+queries then filter by ws.id.
 """
 from functools import lru_cache
 from typing import Optional
+from urllib.parse import urlsplit
 
 import jwt
 from fastapi import Depends, Header, HTTPException
@@ -17,22 +20,31 @@ from app.models import Workspace, User, Membership
 @lru_cache(maxsize=1)
 def _jwks_client() -> jwt.PyJWKClient:
     # PyJWKClient caches keys and refetches on an unknown kid (key rotation).
-    return jwt.PyJWKClient(f"{settings.SUPABASE_URL.rstrip('/')}/auth/v1/.well-known/jwks.json")
+    return jwt.PyJWKClient(settings.NEON_AUTH_JWKS_URL)
 
 
-def verify_supabase_token(token: str) -> dict:
+@lru_cache(maxsize=1)
+def _auth_origin() -> str:
+    parts = urlsplit(settings.NEON_AUTH_BASE_URL or settings.NEON_AUTH_JWKS_URL)
+    return f"{parts.scheme}://{parts.netloc}"
+
+
+def verify_access_token(token: str) -> dict:
     """Returns the token's claims, or raises HTTPException(401)."""
     try:
         alg = jwt.get_unverified_header(token).get("alg")
         if alg == "HS256":
-            if not settings.SUPABASE_JWT_SECRET:
-                raise HTTPException(status_code=401, detail="HS256 tokens need SUPABASE_JWT_SECRET")
-            key = settings.SUPABASE_JWT_SECRET
-        else:
-            if not settings.SUPABASE_URL:
-                raise HTTPException(status_code=500, detail="SUPABASE_URL is not configured")
-            key = _jwks_client().get_signing_key_from_jwt(token).key
-        return jwt.decode(token, key, algorithms=["HS256", "RS256", "ES256"], audience="authenticated")
+            # Tests only. With no test secret configured, HS256 tokens are always rejected.
+            if not settings.AUTH_TEST_JWT_SECRET:
+                raise HTTPException(status_code=401, detail="Invalid or expired session")
+            return jwt.decode(token, settings.AUTH_TEST_JWT_SECRET, algorithms=["HS256"], audience="authenticated")
+        if not settings.NEON_AUTH_JWKS_URL:
+            raise HTTPException(status_code=500, detail="NEON_AUTH_JWKS_URL is not configured")
+        key = _jwks_client().get_signing_key_from_jwt(token).key
+        # Neon Auth sets iss and aud to the Auth host's origin (checked against a real token).
+        expected = _auth_origin()
+        return jwt.decode(token, key, algorithms=["EdDSA"], issuer=expected, audience=expected,
+                          options={"require": ["exp", "sub", "iss", "aud"]})
     except HTTPException:
         raise
     except Exception:
@@ -59,7 +71,7 @@ def get_current_user(
 ) -> User:
     if not authorization or not authorization.lower().startswith("bearer "):
         raise HTTPException(status_code=401, detail="Not signed in")
-    claims = verify_supabase_token(authorization[7:].strip())
+    claims = verify_access_token(authorization[7:].strip())
 
     user = db.query(User).filter(User.id == claims["sub"]).first()
     if not user:

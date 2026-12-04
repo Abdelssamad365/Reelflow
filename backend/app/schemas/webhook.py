@@ -45,3 +45,9 @@ class SimulateCommentRequest(BaseModel):
 
 class SimulateGateTapRequest(BaseModel):
     execution_id: str
+
+
+class SimulateMessageRequest(BaseModel):
+    sender_id: Optional[str] = None  # reuse the test commenter's ID to answer an email question
+    text: str = ""
+    story_mention: bool = False

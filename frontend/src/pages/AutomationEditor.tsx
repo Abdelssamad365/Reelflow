@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useBlocker, useNavigate, useParams, useSearchParams } from 'react-router'
-import { ArrowLeft, Plus, Trash2, X } from 'lucide-react'
+import { ArrowLeft, Copy, Plus, Trash2, X } from 'lucide-react'
 import { toast } from 'sonner'
-import { useAccount, useAutomation, useDeleteAutomation, useMedia, useSaveAutomation } from '@/lib/queries'
+import { useAccount, useAutomation, useAutomationStats, useDeleteAutomation, useMedia, useSaveAutomation } from '@/lib/queries'
+import { TEMPLATES } from '@/lib/templates'
+import { plural } from '@/lib/format'
 import { Button } from '@/components/ui/button'
 import { Input, Label, Textarea } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
@@ -18,7 +20,8 @@ type Draft = Pick<
   Automation,
   | 'name' | 'status' | 'trigger_type' | 'keywords' | 'exclude_own_comments' | 'exclude_duplicate_commenters'
   | 'public_reply_enabled' | 'public_reply_templates' | 'dm_flow_enabled' | 'dm_message_text'
-  | 'follower_gate_policy' | 'follower_prompt_text'
+  | 'follower_gate_policy' | 'follower_prompt_text' | 'channel' | 'collect_email' | 'email_prompt_text'
+  | 'follow_up_enabled' | 'follow_up_after_hours' | 'follow_up_text'
 > & { media_id: string | null; resources: { name: string; destination_url: string; campaign_tag?: string; enabled: boolean }[] }
 
 // Creators type {name}; the backend's template token is {{commenter_name}}.
@@ -26,6 +29,14 @@ const NAME_TOKEN = '{name}'
 const toUi = (t = '') => t.replaceAll('{{commenter_name}}', NAME_TOKEN)
 const toApi = (t = '') => t.replaceAll(NAME_TOKEN, '{{commenter_name}}')
 const MAX_BUTTONS = 3
+const DEFAULT_EMAIL_PROMPT = "What's your email? Reply here and I'll send the link right away."
+const DEFAULT_FOLLOW_UP = `Just checking you got this, ${NAME_TOKEN}! Here's the link again.`
+
+const CHANNELS = [
+  { id: 'comment', label: 'Comments on a post' },
+  { id: 'dm', label: 'Sends you a DM' },
+  { id: 'story_mention', label: 'Mentions you in a story' },
+] as const
 
 function newDraft(mediaId: string | null, username: string): Draft {
   return {
@@ -43,6 +54,12 @@ function newDraft(mediaId: string | null, username: string): Draft {
     follower_gate_policy: 'SKIP',
     follower_prompt_text: `Follow @${username} first, then tap the button below and I'll send your link.`,
     resources: [{ name: 'Open the link', destination_url: '', enabled: true }],
+    channel: 'comment',
+    collect_email: false,
+    email_prompt_text: DEFAULT_EMAIL_PROMPT,
+    follow_up_enabled: false,
+    follow_up_after_hours: 4,
+    follow_up_text: DEFAULT_FOLLOW_UP,
   }
 }
 
@@ -62,12 +79,20 @@ function fromAutomation(a: Automation): Draft {
     follower_gate_policy: a.follower_gate_policy,
     follower_prompt_text: toUi(a.follower_prompt_text),
     resources: a.resources.map(({ name, destination_url, campaign_tag, enabled }) => ({ name, destination_url, campaign_tag, enabled })),
+    channel: a.channel || 'comment',
+    collect_email: a.collect_email,
+    email_prompt_text: toUi(a.email_prompt_text || DEFAULT_EMAIL_PROMPT),
+    follow_up_enabled: a.follow_up_enabled,
+    follow_up_after_hours: a.follow_up_after_hours || 4,
+    follow_up_text: toUi(a.follow_up_text || DEFAULT_FOLLOW_UP),
   }
 }
 
 function validate(d: Draft): Record<string, string> {
   const errors: Record<string, string> = {}
-  if (d.trigger_type !== 'ANY_COMMENT' && d.keywords.length === 0) errors.keywords = 'Add at least one keyword, or choose “Any comment”.'
+  if (d.channel !== 'story_mention' && d.trigger_type !== 'ANY_COMMENT' && d.keywords.length === 0)
+    errors.keywords = 'Add at least one keyword, or choose “Anything”.'
+  if (d.collect_email && !d.email_prompt_text?.trim()) errors.email = 'Write the question that asks for their email.'
   if (!d.dm_message_text.trim()) errors.dm = 'Write the message people get.'
   d.resources.forEach((r, i) => {
     if (!r.name.trim()) errors[`link-name-${i}`] = 'Give the button a label.'
@@ -90,6 +115,8 @@ function Editor() {
   const account = useAccount()
   const media = useMedia(!!account.data)
   const existing = useAutomation(id)
+  const source = useAutomation(params.get('from') || undefined) // "Duplicate"
+  const stats = useAutomationStats()
   const save = useSaveAutomation()
   const remove = useDeleteAutomation()
 
@@ -105,12 +132,18 @@ function Editor() {
       const d = fromAutomation(existing.data)
       setDraft(d)
       setSaved(JSON.stringify(d))
-    } else if (!id && account.data) {
-      const d = newDraft(params.get('post'), account.data.username)
+    } else if (!id && account.data && (!params.get('from') || source.data)) {
+      let d = newDraft(params.get('post'), account.data.username)
+      const template = TEMPLATES.find((t) => t.id === params.get('template'))
+      if (template) d = { ...d, ...(template.patch as Partial<Draft>) }
+      if (source.data) {
+        // Paused, on any post: one automation per post, and the copy shouldn't fire before it's reviewed
+        d = { ...fromAutomation(source.data), name: `Copy of ${source.data.name}`, media_id: null, status: 'PAUSED' }
+      }
       setDraft(d)
-      setSaved(JSON.stringify(d))
+      setSaved(template || source.data ? '' : JSON.stringify(d)) // a template or copy counts as unsaved
     }
-  }, [id, existing.data, account.data, draft, params])
+  }, [id, existing.data, source.data, account.data, draft, params])
 
   const dirty = !!draft && JSON.stringify(draft) !== saved
   const leaving = useRef(false) // set right before our own navigation after save/delete
@@ -147,6 +180,9 @@ function Editor() {
       public_reply_templates: draft.public_reply_templates.map((t) => toApi(t.trim())).filter(Boolean),
       dm_message_text: toApi(draft.dm_message_text),
       follower_prompt_text: toApi(draft.follower_prompt_text),
+      email_prompt_text: toApi(draft.email_prompt_text || ''),
+      follow_up_text: toApi(draft.follow_up_text || ''),
+      media_id: draft.channel === 'comment' ? draft.media_id : null,
       resources: draft.resources.map((r) => ({ ...r, name: r.name.trim(), destination_url: r.destination_url.trim() })),
     }
     save.mutate(
@@ -186,6 +222,9 @@ function Editor() {
           {draft.status === 'ACTIVE' ? 'On' : 'Off'}
         </label>
         <div className="hidden gap-2 lg:flex">
+          {id && (
+            <Button variant="ghost" onClick={() => navigate(`/automations/new?from=${id}`)}><Copy /> Duplicate</Button>
+          )}
           {id && <TestAutomationDialog automation={existing.data!} fallbackMediaId={media.data?.[0]?.media_id} disabled={dirty} />}
           <Button onClick={onSave} disabled={save.isPending || (!!id && !dirty)}>
             {save.isPending ? 'Saving…' : id ? 'Save changes' : 'Create automation'}
@@ -193,9 +232,36 @@ function Editor() {
         </div>
       </div>
 
+      {id && stats.data?.[id] && <StatsStrip s={stats.data[id]} />}
+
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="space-y-5">
-          <Section title="When someone comments">
+          <Section title="Start when someone">
+            <div role="radiogroup" aria-label="Trigger" className="grid gap-2 sm:grid-cols-3">
+              {CHANNELS.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={draft.channel === c.id}
+                  onClick={() => set({ channel: c.id })}
+                  className={cn(
+                    'rounded-control border px-3 py-2 text-left text-sm font-medium hover:bg-muted',
+                    draft.channel === c.id && 'border-primary bg-primary/5 text-primary',
+                  )}
+                >
+                  {c.label}
+                </button>
+              ))}
+            </div>
+            {draft.channel === 'dm' && (
+              <p className="text-sm text-muted-foreground">Replies to your stories count too: they arrive as DMs.</p>
+            )}
+            {draft.channel === 'story_mention' && (
+              <p className="text-sm text-muted-foreground">Anyone who mentions @{account.data.username} in their story gets your DM.</p>
+            )}
+
+            {draft.channel === 'comment' && (
             <div className="flex items-center gap-3">
               <PostThumb post={post} className="h-16 w-12 shrink-0 rounded-control" />
               <div className="min-w-0 flex-1 space-y-1.5">
@@ -216,13 +282,15 @@ function Editor() {
                 </select>
               </div>
             </div>
+            )}
 
+            {draft.channel !== 'story_mention' && (
             <fieldset className="space-y-2">
-              <legend className="mb-2 text-sm font-medium">Their comment</legend>
+              <legend className="mb-2 text-sm font-medium">{draft.channel === 'dm' ? 'Their message' : 'Their comment'}</legend>
               {[
                 { v: 'CONTAINS_ANY', label: 'Includes any of these words' },
                 { v: 'EXACT_KEYWORD', label: 'Is exactly one of these words' },
-                { v: 'ANY_COMMENT', label: 'Anything (every comment gets a DM)' },
+                { v: 'ANY_COMMENT', label: draft.channel === 'dm' ? 'Anything (every DM gets a reply)' : 'Anything (every comment gets a DM)' },
               ].map((o) => (
                 <label key={o.v} className="flex items-center gap-2 text-sm">
                   <input
@@ -236,21 +304,22 @@ function Editor() {
                 </label>
               ))}
             </fieldset>
+            )}
 
-            {draft.trigger_type !== 'ANY_COMMENT' && (
+            {draft.channel !== 'story_mention' && draft.trigger_type !== 'ANY_COMMENT' && (
               <KeywordInput value={draft.keywords} onChange={(keywords) => set({ keywords })} error={err('keywords')} />
             )}
 
             <label className="flex items-center justify-between gap-4 text-sm">
               <span>
                 <span className="font-medium">Only once per person</span>
-                <span className="block text-muted-foreground">If they comment again, don't send another DM.</span>
+                <span className="block text-muted-foreground">If they trigger it again, don't send another DM.</span>
               </span>
               <Switch aria-label="Only once per person" checked={draft.exclude_duplicate_commenters} onCheckedChange={(v) => set({ exclude_duplicate_commenters: v })} />
             </label>
           </Section>
 
-          <Section
+          {draft.channel === 'comment' && <Section
             title="Reply under their comment"
             description="A public reply tells everyone else the keyword works."
             toggle={<Switch aria-label="Reply publicly" checked={draft.public_reply_enabled} onCheckedChange={(v) => set({ public_reply_enabled: v })} />}
@@ -280,7 +349,7 @@ function Editor() {
                 </p>
               </div>
             )}
-          </Section>
+          </Section>}
 
           <Section
             title="Ask them to follow first"
@@ -297,7 +366,23 @@ function Editor() {
             )}
           </Section>
 
-          <Section title={gated ? 'Then send the link' : 'Send them a DM'}>
+          <Section
+            title="Ask for their email"
+            description="Before the link, they reply with their email. It's saved to Contacts, and you can send it on to Zapier or Make in Settings."
+            toggle={<Switch aria-label="Ask for their email" checked={draft.collect_email} onCheckedChange={(v) => set({ collect_email: v })} />}
+          >
+            {draft.collect_email && (
+              <div className="space-y-1.5">
+                <Label htmlFor="email-q">Question</Label>
+                <Textarea id="email-q" value={draft.email_prompt_text || ''} aria-invalid={!!err('email')}
+                  onChange={(e) => set({ email_prompt_text: e.target.value })} />
+                <FieldError>{err('email')}</FieldError>
+                <p className="text-xs text-muted-foreground">People who already gave you their email skip this step.</p>
+              </div>
+            )}
+          </Section>
+
+          <Section title={gated || draft.collect_email ? 'Then send the link' : 'Send them a DM'}>
             <div className="space-y-1.5">
               <div className="flex items-end justify-between">
                 <Label htmlFor="dm">Message</Label>
@@ -342,6 +427,27 @@ function Editor() {
             </div>
           </Section>
 
+          <Section
+            title="Follow up if they don't tap the link"
+            description="Sends the link once more. Instagram only allows this within 24 hours of their last message, so it goes to people who replied or tapped a button."
+            toggle={<Switch aria-label="Follow up" checked={draft.follow_up_enabled} onCheckedChange={(v) => set({ follow_up_enabled: v })} />}
+          >
+            {draft.follow_up_enabled && (
+              <div className="space-y-3">
+                <div className="flex items-center gap-2 text-sm">
+                  <Label htmlFor="fu-hours">After</Label>
+                  <select id="fu-hours" value={draft.follow_up_after_hours}
+                    onChange={(e) => set({ follow_up_after_hours: Number(e.target.value) })}
+                    className="h-9 rounded-control border border-input bg-card px-2 text-sm">
+                    {[1, 2, 4, 8, 12, 23].map((h) => <option key={h} value={h}>{plural(h, 'hour', 'hours')}</option>)}
+                  </select>
+                </div>
+                <Textarea aria-label="Follow-up message" value={draft.follow_up_text || ''}
+                  onChange={(e) => set({ follow_up_text: e.target.value })} />
+              </div>
+            )}
+          </Section>
+
           {id && (
             <div className="pt-2">
               <Button variant="destructive" onClick={() => setConfirmDelete(true)}><Trash2 /> Delete automation</Button>
@@ -353,8 +459,10 @@ function Editor() {
           <PhonePreview
             model={{
               username: account.data.username,
+              channel: draft.channel,
               keyword: draft.trigger_type === 'ANY_COMMENT' ? 'Love this!' : draft.keywords[0] || '',
-              publicReply: draft.public_reply_enabled ? draft.public_reply_templates.find((t) => t.trim()) : undefined,
+              emailPrompt: draft.collect_email ? draft.email_prompt_text || '' : undefined,
+              publicReply: draft.channel === 'comment' && draft.public_reply_enabled ? draft.public_reply_templates.find((t) => t.trim()) : undefined,
               gateText: gated ? draft.follower_prompt_text : undefined,
               dmText: draft.dm_message_text,
               links: draft.resources.map((r) => ({ title: r.name })),
@@ -407,8 +515,30 @@ function Editor() {
   )
 }
 
+function StatsStrip({ s }: { s: { triggered: number; links_sent: number; link_taps: number; emails: number } }) {
+  const items = [
+    [s.triggered, 'triggered'],
+    [s.links_sent, 'got the link'],
+    [s.link_taps, 'link taps'],
+    ...(s.emails ? [[s.emails, 'emails'] as const] : []),
+  ] as const
+  return (
+    <dl className="mb-6 flex flex-wrap gap-x-8 gap-y-2 rounded-card border bg-card px-5 py-3">
+      {items.map(([value, label]) => (
+        <div key={label} className="flex items-baseline gap-2">
+          <dt className="sr-only">{label}</dt>
+          <dd className="tabular text-xl font-semibold">{value}</dd>
+          <span aria-hidden="true" className="text-sm text-muted-foreground">{label}</span>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
 function defaultName(d: Draft, caption?: string) {
-  const word = d.trigger_type === 'ANY_COMMENT' ? 'Every comment' : d.keywords[0]?.toUpperCase() || 'New automation'
+  if (d.channel === 'story_mention') return 'Story mentions'
+  const word = d.trigger_type === 'ANY_COMMENT' ? (d.channel === 'dm' ? 'Every DM' : 'Every comment') : d.keywords[0]?.toUpperCase() || 'New automation'
+  if (d.channel === 'dm') return `${word} by DM`
   return caption ? `${word} on “${caption.slice(0, 28).trim()}…”` : word
 }
 

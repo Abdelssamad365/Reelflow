@@ -5,9 +5,12 @@ import {
   OverviewMetrics,
   ActivityLogsResponse,
   WebhookStatus,
-  Me
+  Me,
+  Contact,
+  AutomationStats,
+  WorkspaceSettings
 } from '../types';
-import { supabase } from './supabase';
+import { getAccessToken } from './auth';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api';
 const WORKSPACE_STORAGE_KEY = 'reelflow_workspace_id';
@@ -21,14 +24,19 @@ export function setActiveWorkspaceId(id: string): void {
   else localStorage.removeItem(WORKSPACE_STORAGE_KEY);
 }
 
-async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
-  const { data } = await supabase.auth.getSession();
-  const token = data.session?.access_token;
+async function authHeaders(): Promise<Record<string, string>> {
+  const token = await getAccessToken();
   const workspaceId = getActiveWorkspaceId();
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
+  return {
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
     ...(workspaceId ? { 'X-Workspace-Id': workspaceId } : {}),
+  };
+}
+
+async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...(await authHeaders()),
     ...((options?.headers as Record<string, string>) || {}),
   };
 
@@ -56,6 +64,27 @@ async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
 export const api = {
   // User & Workspaces
   getMe: () => fetchJson<Me>('/me'),
+  getWorkspace: () => fetchJson<WorkspaceSettings>('/workspace'),
+  updateWorkspace: (data: Partial<Pick<WorkspaceSettings, 'name' | 'webhook_url'>>) =>
+    fetchJson<WorkspaceSettings>('/workspace', { method: 'PATCH', body: JSON.stringify(data) }),
+
+  // Contacts
+  listContacts: (params: { search?: string; with_email?: boolean } = {}) => {
+    const query = new URLSearchParams({ limit: '200' });
+    if (params.search) query.append('search', params.search);
+    if (params.with_email) query.append('with_email', 'true');
+    return fetchJson<{ total: number; items: Contact[] }>(`/contacts?${query}`);
+  },
+  /** Downloads the CSV with the user's auth (a plain link can't send the token). */
+  exportContacts: async (withEmail: boolean) => {
+    const res = await fetch(`${API_BASE}/contacts/export${withEmail ? '?with_email=true' : ''}`, { headers: await authHeaders() });
+    if (!res.ok) throw new Error(`Export failed (HTTP ${res.status})`);
+    const url = URL.createObjectURL(await res.blob());
+    const a = Object.assign(document.createElement('a'), { href: url, download: 'reelflow-contacts.csv' });
+    a.click();
+    URL.revokeObjectURL(url);
+  },
+  getAutomationStats: () => fetchJson<Record<string, AutomationStats>>('/analytics/automations'),
 
   // Webhooks Status & Test
   getWebhookStatus: () => fetchJson<WebhookStatus>('/webhooks/status'),
@@ -147,6 +176,12 @@ export const api = {
     is_own_account?: boolean;
   }) =>
     fetchJson<{ success: boolean; simulated_comment_id: string; result: any }>('/simulator/comment', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  simulateMessage: (payload: { sender_id?: string; text?: string; story_mention?: boolean }) =>
+    fetchJson<{ success: boolean; result: any }>('/simulator/message', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),

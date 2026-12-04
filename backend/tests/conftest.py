@@ -2,12 +2,13 @@ import os
 import tempfile
 
 # Must run before any app import: env vars override backend/.env, so tests never touch
-# the real database, real Meta API, or real Supabase project.
+# the real database, real Meta API, or real Neon Auth.
 os.environ["DATABASE_URL"] = "sqlite:///" + os.path.join(tempfile.mkdtemp(), "test.db")
 os.environ["MOCK_META_API"] = "true"
 os.environ["PUBLIC_BASE_URL"] = ""
-os.environ["SUPABASE_URL"] = ""
-os.environ["SUPABASE_JWT_SECRET"] = "test-supabase-jwt-secret-at-least-32-bytes!"
+os.environ["NEON_AUTH_BASE_URL"] = ""
+os.environ["NEON_AUTH_JWKS_URL"] = ""
+os.environ["AUTH_TEST_JWT_SECRET"] = "test-auth-jwt-secret-at-least-32-bytes-long!"
 os.environ["OWNER_EMAIL"] = ""
 os.environ["SECRET_KEY"] = "test-secret-key-that-is-long-enough-for-hs256"
 os.environ["RUN_WORKER_IN_PROCESS"] = "false"
@@ -23,11 +24,11 @@ from app.services.meta_client import meta_client
 
 
 def auth_headers(sub: str | None = None, email: str | None = None) -> dict:
-    """A Supabase-style access token for a (new) test user."""
+    """A test access token shaped like Neon Auth's (sub = user id, email) for a (new) user."""
     sub = sub or str(uuid.uuid4())
     token = jwt.encode(
         {"sub": sub, "email": email or f"{sub[:8]}@test.dev", "aud": "authenticated", "exp": int(time.time()) + 3600},
-        os.environ["SUPABASE_JWT_SECRET"], algorithm="HS256",
+        os.environ["AUTH_TEST_JWT_SECRET"], algorithm="HS256",
     )
     return {"Authorization": f"Bearer {token}"}
 

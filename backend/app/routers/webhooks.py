@@ -93,21 +93,35 @@ def parse_events(payload: dict, account_ids: dict[str, str]) -> list[Job]:
                     "comment_text": val["text"],
                 }))
 
-        # Quick-reply taps and postbacks (the follower-gate "I've followed" button)
+        # DMs: button taps (follower gate), story mentions, and text (email answers, DM keywords, story replies)
         for event in entry.get("messaging", []):
             message = event.get("message") or {}
-            if message.get("is_echo"):
+            sender_id = (event.get("sender") or {}).get("id")
+            if message.get("is_echo") or message.get("is_deleted") or not sender_id:
                 continue
             payload_str = (message.get("quick_reply") or {}).get("payload") \
                 or (event.get("postback") or {}).get("payload") or ""
-            sender_id = (event.get("sender") or {}).get("id")
-            if payload_str.startswith(GATE_PAYLOAD_PREFIX) and sender_id:
+            if payload_str.startswith(GATE_PAYLOAD_PREFIX):
                 jobs.append(Job(kind="gate_tap", payload={
                     "instagram_account_id": account_id,
                     "execution_id": payload_str[len(GATE_PAYLOAD_PREFIX):],
                     "recipient_igsid": sender_id,
                 }))
+            elif payload_str:
+                continue  # other buttons: nothing to do
+            elif message.get("mid") and (message.get("text") or _is_story_mention(message)):
+                jobs.append(Job(kind="message", payload={
+                    "instagram_account_id": account_id,
+                    "sender_id": sender_id,
+                    "message_id": message["mid"],
+                    "text": message.get("text", ""),
+                    "story_mention": _is_story_mention(message),
+                }))
     return jobs
+
+
+def _is_story_mention(message: dict) -> bool:
+    return any(a.get("type") == "story_mention" for a in message.get("attachments") or [])
 
 
 @router.post("/instagram")

@@ -123,8 +123,8 @@ Database migrations run automatically on startup (`alembic upgrade head` does th
 |---|---|---|
 | `TOKEN_ENCRYPTION_KEY` | Fernet 32-byte urlsafe base64 key | **Required**, no default |
 | `SECRET_KEY` | Signs the Instagram OAuth `state` | **Required**, no default |
-| `SUPABASE_URL` | Supabase project URL; access tokens are verified against its JWKS | Required |
-| `SUPABASE_JWT_SECRET` | Only for Supabase projects still on legacy HS256 signing | empty |
+| `NEON_AUTH_BASE_URL` | Neon Auth URL (`neon neon-auth status`); token issuer/audience come from it | Required |
+| `NEON_AUTH_JWKS_URL` | Neon Auth JWKS; access tokens (EdDSA) are verified against it | Required |
 | `OWNER_EMAIL` | Claims the pre-multi-tenant data on first sign-in | empty |
 | `INSTAGRAM_APP_ID` / `INSTAGRAM_APP_SECRET` | Instagram Business Login app | fall back to `META_APP_*` |
 | `META_REDIRECT_URI` | OAuth callback: `https://<backend>/api/auth/meta/callback` | localhost |

@@ -33,10 +33,12 @@ class Settings(BaseSettings):
     # Where the browser goes after the Instagram OAuth callback
     FRONTEND_URL: str = "http://localhost:5173"
 
-    # Supabase Auth: https://<project>.supabase.co. Tokens are verified against the project's JWKS.
-    SUPABASE_URL: str = ""
-    # Only for projects still on the legacy shared-secret (HS256) signing key
-    SUPABASE_JWT_SECRET: str = ""
+    # Neon Auth (managed Better Auth). `neon deploy` / `neon env pull` write both to .env.local;
+    # `neon neon-auth status` shows them. Tokens are EdDSA JWTs verified against the JWKS.
+    NEON_AUTH_BASE_URL: str = ""
+    NEON_AUTH_JWKS_URL: str = ""
+    # Tests only: lets the suite sign HS256 tokens. Never set in production.
+    AUTH_TEST_JWT_SECRET: str = ""
 
     # The user with this email claims the pre-multi-tenant data on first login
     OWNER_EMAIL: str = ""

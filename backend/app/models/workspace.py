@@ -15,13 +15,15 @@ class Workspace(Base):
 
     id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
     name = Column(String, nullable=False)
+    # Optional: we POST captured emails here (Zapier, Make, your own server)
+    webhook_url = Column(String, nullable=True)
     created_at = Column(DateTime, default=utcnow)
 
     memberships = relationship("Membership", back_populates="workspace", cascade="all, delete-orphan")
 
 
 class User(Base):
-    """Mirror of a Supabase Auth user; id is the JWT `sub`."""
+    """Mirror of a Neon Auth user; id is the JWT `sub`."""
     __tablename__ = "users"
 
     id = Column(String, primary_key=True)

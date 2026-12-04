@@ -22,3 +22,23 @@ def verify_webhook_signature(
     ).hexdigest()
 
     return hmac.compare_digest(expected_signature, signature_header)
+
+
+def is_public_https_url(url: str) -> bool:
+    """
+    True only for https URLs whose host resolves exclusively to public IPs.
+    Guards tenant-supplied webhook URLs against SSRF (localhost, private ranges, cloud metadata).
+    Check again right before sending: DNS can change after the URL was saved.
+    """
+    import ipaddress
+    import socket
+    from urllib.parse import urlsplit
+
+    try:
+        parts = urlsplit(url)
+        if parts.scheme != "https" or not parts.hostname:
+            return False
+        infos = socket.getaddrinfo(parts.hostname, parts.port or 443, proto=socket.IPPROTO_TCP)
+    except (ValueError, OSError):
+        return False
+    return bool(infos) and all(ipaddress.ip_address(info[4][0]).is_global for info in infos)

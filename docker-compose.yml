@@ -14,8 +14,8 @@ services:
       - TOKEN_ENCRYPTION_KEY=${TOKEN_ENCRYPTION_KEY:?Set TOKEN_ENCRYPTION_KEY (see backend/.env.example)}
       - PUBLIC_BASE_URL=${PUBLIC_BASE_URL:-}
       - SECRET_KEY=${SECRET_KEY:?Set SECRET_KEY (see backend/.env.example)}
-      - SUPABASE_URL=${SUPABASE_URL:?Set SUPABASE_URL}
-      - SUPABASE_JWT_SECRET=${SUPABASE_JWT_SECRET:-}
+      - NEON_AUTH_BASE_URL=${NEON_AUTH_BASE_URL:?Set NEON_AUTH_BASE_URL (neon neon-auth status)}
+      - NEON_AUTH_JWKS_URL=${NEON_AUTH_JWKS_URL:?Set NEON_AUTH_JWKS_URL (neon neon-auth status)}
       - OWNER_EMAIL=${OWNER_EMAIL:-}
       - INSTAGRAM_APP_ID=${INSTAGRAM_APP_ID:-}
       - INSTAGRAM_APP_SECRET=${INSTAGRAM_APP_SECRET:-}
@@ -32,8 +32,7 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
       args:
-        - VITE_SUPABASE_URL=${SUPABASE_URL}
-        - VITE_SUPABASE_PUBLISHABLE_KEY=${SUPABASE_PUBLISHABLE_KEY:?Set SUPABASE_PUBLISHABLE_KEY}
+        - VITE_NEON_AUTH_URL=${NEON_AUTH_BASE_URL}
     ports:
       - "5173:80"
     depends_on:

@@ -1,9 +1,9 @@
 import React, { useState } from 'react'
 import { ChevronDown, ChevronRight, LogOut } from 'lucide-react'
 import { toast } from 'sonner'
-import { supabase } from '@/services/supabase'
+import { signOut as authSignOut } from '@/services/auth'
 import { setActiveWorkspaceId } from '@/services/api'
-import { useAccount, useConnectWithToken, useDisconnect, useMe } from '@/lib/queries'
+import { useAccount, useConnectWithToken, useDisconnect, useMe, useUpdateWorkspace, useWorkspaceSettings } from '@/lib/queries'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, PageHeader, Skeleton } from '@/components/ui/misc'
@@ -25,10 +25,8 @@ export function SettingsPage() {
     : null
 
   const signOut = async () => {
-    // Revoke server-side; if Supabase is unreachable, still forget the session on this device.
-    const { error } = await supabase.auth.signOut()
-    if (error) await supabase.auth.signOut({ scope: 'local' })
     setActiveWorkspaceId('')
+    await authSignOut()
   }
 
   const submitToken = (e: React.FormEvent) => {
@@ -95,6 +93,8 @@ export function SettingsPage() {
           </Card>
         </section>
 
+        <IntegrationsSection />
+
         <section aria-labelledby="you-title">
           <h2 id="you-title" className="mb-3 text-lg font-semibold">Your account</h2>
           <Card className="flex flex-wrap items-center justify-between gap-4 p-5">
@@ -133,5 +133,42 @@ export function SettingsPage() {
         </DialogContent>
       </Dialog>
     </>
+  )
+}
+
+/** Where captured emails are sent (Zapier, Make, or the creator's own server). */
+function IntegrationsSection() {
+  const settings = useWorkspaceSettings()
+  const update = useUpdateWorkspace()
+  const [url, setUrl] = useState<string | null>(null) // null = not edited yet
+  const value = url ?? settings.data?.webhook_url ?? ''
+
+  const save = (e: React.FormEvent) => {
+    e.preventDefault()
+    update.mutate({ webhook_url: value.trim() }, {
+      onSuccess: (ws) => {
+        setUrl(null)
+        toast.success(ws.webhook_url ? 'New emails will be sent to your webhook.' : 'Webhook removed.')
+      },
+      onError: (err) => toast.error(err.message),
+    })
+  }
+
+  return (
+    <section aria-labelledby="int-title">
+      <h2 id="int-title" className="mb-3 text-lg font-semibold">Send emails to other apps</h2>
+      <Card className="p-5">
+        <p className="max-w-prose text-sm text-muted-foreground">
+          When an automation collects an email, we send it to this address. In Zapier or Make, create a webhook
+          trigger (Catch Hook) and paste its URL here to add people to your newsletter or CRM.
+        </p>
+        <form onSubmit={save} className="mt-4 flex gap-2">
+          <Input type="url" value={value} onChange={(e) => setUrl(e.target.value)} placeholder="https://hooks.zapier.com/…" aria-label="Webhook URL" />
+          <Button type="submit" variant="outline" disabled={update.isPending || url === null}>
+            {update.isPending ? 'Saving…' : 'Save'}
+          </Button>
+        </form>
+      </Card>
+    </section>
   )
 }

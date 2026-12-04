@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, Link } from 'react-router'
-import type { Session } from '@supabase/supabase-js'
-import { House, Clapperboard, Zap, MessagesSquare, Settings } from 'lucide-react'
+import { House, Clapperboard, Zap, MessagesSquare, Users, Settings } from 'lucide-react'
 import { toast } from 'sonner'
-import { supabase } from '@/services/supabase'
+import { authClient } from '@/services/auth'
 import { getActiveWorkspaceId, setActiveWorkspaceId } from '@/services/api'
 import { queryClient, useAccount, useMe } from '@/lib/queries'
 import { AuthScreen } from '@/components/AuthScreen'
@@ -15,6 +14,7 @@ const NAV = [
   { to: '/posts', label: 'Posts', icon: Clapperboard },
   { to: '/automations', label: 'Automations', icon: Zap },
   { to: '/activity', label: 'Activity', icon: MessagesSquare },
+  { to: '/contacts', label: 'Contacts', icon: Users },
   { to: '/settings', label: 'Settings', icon: Settings },
 ]
 
@@ -39,15 +39,19 @@ function Wordmark() {
 }
 
 export function AppShell() {
-  const [session, setSession] = useState<Session | null | undefined>(undefined) // undefined = loading
+  // undefined = still checking; null = signed out; otherwise the signed-in user's id
+  const [userId, setUserId] = useState<string | null | undefined>(undefined)
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => setSession(data.session))
-    const { data } = supabase.auth.onAuthStateChange((_event, s) => {
-      setSession(s)
-      if (!s) queryClient.clear()
-    })
-    return () => data.subscription.unsubscribe()
+    const check = () =>
+      authClient
+        .getSession()
+        .then(({ data }) => setUserId(data?.user?.id ?? null))
+        .catch(() => setUserId(null))
+        .finally(() => queryClient.clear()) // another user's (or no user's) cache must not leak through
+    check()
+    window.addEventListener('reelflow:auth-changed', check)
+    return () => window.removeEventListener('reelflow:auth-changed', check)
   }, [])
 
   // Result of the Instagram OAuth redirect
@@ -59,9 +63,9 @@ export function AppShell() {
     if (params.has('connected') || error) window.history.replaceState({}, '', window.location.pathname)
   }, [])
 
-  if (session === undefined) return null
-  if (!session) return <AuthScreen />
-  return <SignedIn />
+  if (userId === undefined) return null
+  if (!userId) return <AuthScreen />
+  return <SignedIn key={userId} />
 }
 
 function SignedIn() {
@@ -164,7 +168,8 @@ function MobileTabBar() {
       aria-label="Main"
       className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t bg-card pb-[env(safe-area-inset-bottom)] lg:hidden"
     >
-      {NAV.map(({ to, label, icon: Icon, end }) => (
+      {/* Settings lives behind the avatar in the top bar */}
+      {NAV.filter((n) => n.to !== '/settings').map(({ to, label, icon: Icon, end }) => (
         <NavLink
           key={to}
           to={to}

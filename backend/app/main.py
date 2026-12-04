@@ -14,7 +14,7 @@ from app.migrate import run_migrations
 from app.models import Resource, AutomationExecution, LinkClick
 from app.services.execution_engine import destination_url
 
-from app.routers import auth, media, automations, webhooks, simulator, analytics, workspaces
+from app.routers import auth, media, automations, webhooks, simulator, analytics, workspaces, contacts
 
 
 @asynccontextmanager
@@ -53,6 +53,7 @@ app.include_router(automations.router)
 app.include_router(webhooks.router)
 app.include_router(simulator.router)
 app.include_router(analytics.router)
+app.include_router(contacts.router)
 
 
 @app.get("/r/{resource_id}")

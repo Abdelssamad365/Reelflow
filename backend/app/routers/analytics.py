@@ -1,15 +1,15 @@
 from typing import Optional
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
-from sqlalchemy import func
+from sqlalchemy import func, case
 
 from app.auth import get_workspace
 from app.database import get_db
 from app.models import Workspace
 from app.models.media import Media
-from app.models.automation import Automation
-from app.models.execution import CommentEvent, AutomationExecution, LinkClick
-from app.routers.simulator import TEST_COMMENT_PREFIX
+from app.models.automation import Automation, Resource
+from app.models.execution import CommentEvent, AutomationExecution, LinkClick, Contact
+from app.routers.simulator import TEST_COMMENT_PREFIX, TEST_SENDER_PREFIX
 from app.schemas.analytics import OverviewMetrics, ActivityLogsResponse, ActivityLogItem
 
 router = APIRouter(prefix="/api/analytics", tags=["Analytics & Activity Logs"])
@@ -49,6 +49,26 @@ def get_overview_metrics(ws: Workspace = Depends(get_workspace), db: Session = D
         total_reels_count=total_reels,
         match_rate_percentage=match_rate
     )
+
+
+@router.get("/automations")
+def get_automation_stats(ws: Workspace = Depends(get_workspace), db: Session = Depends(get_db)):
+    """Per-automation funnel (tests excluded): triggered -> got the link -> tapped it, plus emails."""
+    real = ~CommentEvent.comment_id.like(f"{TEST_COMMENT_PREFIX}%")
+    rows = db.query(
+        AutomationExecution.automation_id,
+        func.count(AutomationExecution.id),
+        func.sum(case((AutomationExecution.resource_delivered == True, 1), else_=0)),
+    ).join(CommentEvent).filter(AutomationExecution.workspace_id == ws.id, real)         .group_by(AutomationExecution.automation_id).all()
+    clicks = dict(db.query(Resource.automation_id, func.count(LinkClick.id)).join(LinkClick, LinkClick.resource_id == Resource.id)
+                  .filter(LinkClick.workspace_id == ws.id).group_by(Resource.automation_id).all())
+    emails = dict(db.query(Contact.last_automation_id, func.count(Contact.id))
+                  .filter(Contact.workspace_id == ws.id, Contact.email.isnot(None), ~Contact.igsid.like(f"{TEST_SENDER_PREFIX}%")).group_by(Contact.last_automation_id).all())
+    return {
+        automation_id: {"triggered": triggered, "links_sent": int(sent or 0),
+                        "link_taps": clicks.get(automation_id, 0), "emails": emails.get(automation_id, 0)}
+        for automation_id, triggered, sent in rows
+    }
 
 
 @router.get("/activity", response_model=ActivityLogsResponse)

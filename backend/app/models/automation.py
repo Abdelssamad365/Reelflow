@@ -20,6 +20,10 @@ class Automation(Base):
     status = Column(String, default="ACTIVE", index=True)  # ACTIVE, PAUSED, DRAFT, ERROR
     priority = Column(Integer, default=0)
 
+    # Where the trigger comes from: comment (on media_id, or any post when null),
+    # dm (keyword in a DM or story reply), story_mention (someone mentions you in their story)
+    channel = Column(String, nullable=False, default="comment", server_default="comment")
+
     # Trigger Configuration
     trigger_type = Column(String, default="CONTAINS_ANY")  # EXACT_KEYWORD, CONTAINS_ANY, CONTAINS_ALL, ANY_COMMENT, REGEX
     keywords = Column(JSON, default=list)  # List of keywords/phrases
@@ -39,6 +43,15 @@ class Automation(Base):
     # Options: SKIP, SELF_ATTESTATION, VERIFIED_WHEN_SUPPORTED, MANUAL
     follower_gate_policy = Column(String, default="SELF_ATTESTATION")
     follower_prompt_text = Column(Text, nullable=True, default="Follow our account to support us, then tap below!")
+
+    # Ask for an email before sending the link (saved on the contact)
+    collect_email = Column(Boolean, nullable=False, default=False, server_default="0")
+    email_prompt_text = Column(Text, nullable=True)
+
+    # Nudge people who didn't tap the link. Only possible inside the 24h window they opened.
+    follow_up_enabled = Column(Boolean, nullable=False, default=False, server_default="0")
+    follow_up_after_hours = Column(Integer, nullable=False, default=4, server_default="4")
+    follow_up_text = Column(Text, nullable=True)
 
     # Controls
     cooldown_seconds = Column(Integer, default=0)

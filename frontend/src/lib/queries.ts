@@ -74,3 +74,15 @@ export function useConnectWithToken() {
   const invalidate = useInvalidateWorkspace()
   return useMutation({ mutationFn: (token: string) => api.connectAccount({ access_token: token }), onSuccess: invalidate })
 }
+
+export const useContacts = (search = '', withEmail = false) =>
+  useQuery({ queryKey: [ws(), 'contacts', search, withEmail], queryFn: () => api.listContacts({ search, with_email: withEmail }) })
+
+export const useAutomationStats = () => useQuery({ queryKey: [ws(), 'automation-stats'], queryFn: api.getAutomationStats })
+
+export const useWorkspaceSettings = () => useQuery({ queryKey: [ws(), 'settings'], queryFn: api.getWorkspace })
+
+export function useUpdateWorkspace() {
+  const invalidate = useInvalidateWorkspace()
+  return useMutation({ mutationFn: api.updateWorkspace, onSuccess: invalidate })
+}

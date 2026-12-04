@@ -8,6 +8,7 @@ import asyncio
 import logging
 from datetime import datetime, timezone, timedelta
 
+import httpx
 from sqlalchemy.orm import Session
 
 from app.config import settings
@@ -16,6 +17,7 @@ from app.models import Job, InstagramAccount, AutomationExecution, CommentEvent
 from app.services.execution_engine import execution_engine
 from app.services.meta_client import meta_client
 from app.services.token_vault import token_vault
+from app.utils.security import is_public_https_url
 
 log = logging.getLogger("reelflow.worker")
 
@@ -48,16 +50,37 @@ def _dms_last_hour(db: Session, account_id: str) -> int:
 
 async def _process(db: Session, job: Job) -> None:
     p = job.payload
+    if job.kind == "outgoing_webhook":  # the customer's endpoint (Zapier, Make, their server)
+        if not is_public_https_url(p["url"]):
+            job.status, job.last_error = "FAILED", "Webhook URL must be https and resolve to a public address"
+            return
+        # ponytail: resolve-then-connect leaves a small DNS-rebinding window; pin the IP if that matters
+        async with httpx.AsyncClient(timeout=10.0, follow_redirects=False) as client:
+            (await client.post(p["url"], json=p["body"])).raise_for_status()
+        job.status = "DONE"
+        return
+    if job.kind == "follow_up":
+        await execution_engine.send_follow_up(db, p["execution_id"], p["recipient_igsid"])
+        job.status = "DONE"
+        return
+
     account = db.query(InstagramAccount).filter(InstagramAccount.id == p["instagram_account_id"]).first()
     if not account:
         job.status, job.last_error = "FAILED", "Account no longer connected"
         return
 
-    if job.kind == "comment":
+    if job.kind in ("comment", "message"):
         # ponytail: hourly count over executions; a per-account token bucket if this gets hot
         if _dms_last_hour(db, account.id) >= settings.DM_HOURLY_LIMIT:
             job.run_at, job.attempts = now() + THROTTLE_DELAY, job.attempts - 1
             return
+
+    if job.kind == "message":
+        await execution_engine.process_message(
+            db=db, account=account, sender_id=p["sender_id"], message_id=p["message_id"],
+            text=p.get("text", ""), story_mention=p.get("story_mention", False),
+        )
+    elif job.kind == "comment":
         await execution_engine.process_comment(
             db=db,
             instagram_account_id=account.id,

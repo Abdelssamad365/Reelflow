@@ -53,6 +53,10 @@ class AutomationExecution(Base):
 
     resource_delivered = Column(Boolean, default=False)
 
+    # Conversation state: who this is with, and which reply we're waiting for (GATE, EMAIL) if any
+    contact_id = Column(String, ForeignKey("contacts.id", ondelete="SET NULL"), nullable=True, index=True)
+    awaiting = Column(String, nullable=True)
+
     actions_attempted = Column(JSON, default=list)
     actions_succeeded = Column(JSON, default=list)
     error_summary = Column(Text, nullable=True)
@@ -74,3 +78,20 @@ class LinkClick(Base):
     resource_id = Column(String, ForeignKey("resources.id", ondelete="CASCADE"), nullable=False, index=True)
     execution_id = Column(String, ForeignKey("automation_executions.id", ondelete="SET NULL"), nullable=True, index=True)
     clicked_at = Column(DateTime, default=utcnow)
+
+
+class Contact(Base):
+    """Someone who interacted with an automation. igsid is their Instagram-scoped ID."""
+    __tablename__ = "contacts"
+    __table_args__ = (UniqueConstraint("instagram_account_id", "igsid", name="uq_contact_account_igsid"),)
+
+    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    workspace_id = Column(String, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    instagram_account_id = Column(String, ForeignKey("instagram_accounts.id", ondelete="CASCADE"), nullable=False, index=True)
+    igsid = Column(String, nullable=False)
+    username = Column(String, nullable=True)
+    email = Column(String, nullable=True)
+    email_captured_at = Column(DateTime, nullable=True)
+    last_automation_id = Column(String, ForeignKey("automations.id", ondelete="SET NULL"), nullable=True)
+    first_seen_at = Column(DateTime, default=utcnow)
+    last_seen_at = Column(DateTime, default=utcnow)

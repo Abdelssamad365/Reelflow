@@ -1,18 +1,20 @@
 import { Link } from 'react-router'
-import { ChevronRight, Plus } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 import { toast } from 'sonner'
-import { useAutomations, useMedia, useToggleAutomation } from '@/lib/queries'
+import { useAutomationStats, useAutomations, useMedia, useToggleAutomation } from '@/lib/queries'
+import { NewAutomationDialog } from '@/components/NewAutomationDialog'
 import { Button } from '@/components/ui/button'
 import { Card, PageHeader, Skeleton } from '@/components/ui/misc'
 import { Switch } from '@/components/ui/switch'
 import { PostThumb } from '@/components/PostThumb'
 import type { Automation } from '@/types'
-import { describeTrigger } from '@/lib/format'
+import { describeTrigger, plural } from '@/lib/format'
 
 export function AutomationsPage() {
   const automations = useAutomations()
   const media = useMedia()
   const toggle = useToggleAutomation()
+  const stats = useAutomationStats()
 
   const postFor = (a: Automation) => media.data?.find((m) => m.media_id === a.media_id)
 
@@ -21,11 +23,7 @@ export function AutomationsPage() {
       <PageHeader
         title="Automations"
         description="Each automation watches one post (or all of them) and DMs people who comment your keyword."
-        actions={
-          <Button asChild>
-            <Link to="/posts"><Plus />New automation</Link>
-          </Button>
-        }
+        actions={<NewAutomationDialog />}
       />
 
       {automations.isLoading ? (
@@ -49,9 +47,15 @@ export function AutomationsPage() {
                   <Link to={`/automations/${a.id}`} className="min-w-0 flex-1 rounded-control">
                     <p className="truncate font-medium">{a.name}</p>
                     <p className="truncate text-sm text-muted-foreground">
-                      {describeTrigger(a)}
-                      {!a.media_id && ' on any post'}
+                      {a.channel === 'story_mention'
+                        ? 'Story mentions'
+                        : `${describeTrigger(a)}${a.channel === 'dm' ? ' in DMs' : a.media_id ? '' : ' on any post'}`}
                     </p>
+                    {stats.data?.[a.id] && (
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        {plural(stats.data[a.id].triggered, 'person', 'people')}, {plural(stats.data[a.id].link_taps, 'link tap', 'link taps')}
+                      </p>
+                    )}
                   </Link>
                   <label className="flex items-center gap-2 text-sm text-muted-foreground">
                     <span className="hidden sm:inline">{live ? 'On' : 'Off'}</span>

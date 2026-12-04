@@ -7,13 +7,19 @@ from app.auth import get_workspace
 from app.database import get_db
 from app.models import Workspace
 from app.models.account import workspace_account
-from app.schemas.webhook import SimulateCommentRequest, SimulateGateTapRequest
+from app.schemas.webhook import SimulateCommentRequest, SimulateGateTapRequest, SimulateMessageRequest
 from app.services.execution_engine import execution_engine
 from app.services.meta_client import MetaApiClient
 
 # Tests never touch Instagram: same pipeline, Graph API calls are simulated.
 dry_run_client = MetaApiClient(mock_mode=True)
 TEST_COMMENT_PREFIX = "sim_cmt_"
+TEST_SENDER_PREFIX = "test_"  # pretend people; kept out of Contacts
+
+
+def _test_sender(sender_id: str | None) -> str:
+    sender_id = sender_id or str(int(time.time() * 1000))
+    return sender_id if sender_id.startswith(TEST_SENDER_PREFIX) else TEST_SENDER_PREFIX + sender_id
 
 router = APIRouter(prefix="/api/simulator", tags=["Local Simulator"])
 
@@ -32,7 +38,7 @@ async def simulate_comment_event(payload: SimulateCommentRequest, ws: Workspace 
     comment_id = payload.custom_comment_id or f"{TEST_COMMENT_PREFIX}{int(time.time()*1000)}_{random.randint(100, 999)}"
 
     # Determine commenter ID / username based on is_own_account flag
-    commenter_id = account.instagram_user_id if payload.is_own_account else (payload.commenter_id or "sim_user_123")
+    commenter_id = account.instagram_user_id if payload.is_own_account else _test_sender(payload.commenter_id)
     commenter_username = account.username if payload.is_own_account else (payload.commenter_username or "sim_commenter")
 
     result = await execution_engine.process_comment(
@@ -66,4 +72,19 @@ async def simulate_gate_tap(payload: SimulateGateTapRequest, ws: Workspace = Dep
     result = await execution_engine.deliver_gated_resources(
         db=db, account=account, execution_id=payload.execution_id, recipient_igsid="sim_recipient", client=dry_run_client
     )
-    return {"success": result["status"] in ("DELIVERED", "ALREADY_DELIVERED"), "result": result}
+    return {"success": result["status"] in ("DELIVERED", "ALREADY_DELIVERED", "ASKED_EMAIL"), "result": result}
+
+
+@router.post("/message")
+async def simulate_message(payload: SimulateMessageRequest, ws: Workspace = Depends(get_workspace), db: Session = Depends(get_db)):
+    """Simulates someone DMing the account: an email answer, a DM keyword, or a story mention."""
+    account = workspace_account(db, ws.id)
+    if not account:
+        raise HTTPException(status_code=400, detail="Please connect an Instagram account first")
+    result = await execution_engine.process_message(
+        db=db, account=account,
+        sender_id=_test_sender(payload.sender_id),
+        message_id=f"{TEST_COMMENT_PREFIX}msg_{int(time.time() * 1000)}_{random.randint(100, 999)}",
+        text=payload.text, story_mention=payload.story_mention, client=dry_run_client,
+    )
+    return {"success": True, "result": result}

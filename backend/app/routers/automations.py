@@ -40,6 +40,8 @@ def create_automation(payload: AutomationCreate, ws: Workspace = Depends(get_wor
     if not account:
         raise HTTPException(status_code=400, detail="Connect an Instagram account before creating automations")
 
+    if payload.channel != "comment":
+        payload.media_id = None  # DM and story triggers aren't tied to a post
     # If media_id is provided, it must be this workspace's media and not already automated
     if payload.media_id:
         if not db.query(Media).filter(Media.workspace_id == ws.id, Media.media_id == payload.media_id).first():
@@ -57,23 +59,7 @@ def create_automation(payload: AutomationCreate, ws: Workspace = Depends(get_wor
     automation = Automation(
         workspace_id=ws.id,
         instagram_account_id=account.id,
-        media_id=payload.media_id,
-        name=payload.name,
-        status=payload.status,
-        priority=payload.priority,
-        trigger_type=payload.trigger_type,
-        keywords=payload.keywords,
-        exclude_own_comments=payload.exclude_own_comments,
-        exclude_duplicate_commenters=payload.exclude_duplicate_commenters,
-        public_reply_enabled=payload.public_reply_enabled,
-        public_reply_templates=payload.public_reply_templates,
-        dm_flow_enabled=payload.dm_flow_enabled,
-        dm_message_text=payload.dm_message_text,
-        dm_quick_replies=payload.dm_quick_replies,
-        follower_gate_policy=payload.follower_gate_policy,
-        follower_prompt_text=payload.follower_prompt_text,
-        cooldown_seconds=payload.cooldown_seconds,
-        daily_action_limit=payload.daily_action_limit
+        **payload.model_dump(exclude={"resources"}),
     )
     db.add(automation)
     db.commit()
