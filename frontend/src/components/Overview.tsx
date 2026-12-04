@@ -12,25 +12,21 @@ import {
   Terminal,
   Activity
 } from 'lucide-react';
-import { OverviewMetrics, InstagramAccount, ActivityLogItem, WebhookStatus, LockStatus } from '../types';
+import { OverviewMetrics, InstagramAccount, ActivityLogItem } from '../types';
 import { InstagramIcon } from './InstagramIcon';
 
 interface OverviewProps {
   metrics: OverviewMetrics | null;
   account: InstagramAccount | null;
-  webhookStatus?: WebhookStatus | null;
-  lockStatus?: LockStatus | null;
   recentActivity: ActivityLogItem[];
   onNavigate: (tab: string) => void;
   onOpenSimulator: () => void;
-  onOpenSettings?: (step?: 1 | 2 | 3) => void;
+  onOpenSettings?: () => void;
 }
 
 export const Overview: React.FC<OverviewProps> = ({
   metrics,
   account,
-  webhookStatus,
-  lockStatus,
   recentActivity,
   onNavigate,
   onOpenSimulator,
@@ -150,7 +146,7 @@ export const Overview: React.FC<OverviewProps> = ({
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
           {!account && onOpenSettings && (
-            <button onClick={() => onOpenSettings(1)} className="btn-accent">
+            <button onClick={onOpenSettings} className="btn-accent">
               <InstagramIcon size={14} color="#ffffff" />
               <span>Connect Instagram</span>
             </button>
@@ -173,33 +169,26 @@ export const Overview: React.FC<OverviewProps> = ({
           ? Math.floor((new Date(account.token_expires_at).getTime() - Date.now()) / (1000 * 3600 * 24))
           : 0;
         const isLongLived = !!account && expDays >= 2;
-        const isWebhookVerified = !!webhookStatus?.webhook_verified_at;
-        const isLocked = !!lockStatus?.password_configured;
+        const liveAutomations = metrics?.active_automations_count ?? 0;
 
         const checklist = [
           {
-            label: '1. Account Connected',
-            sub: account ? `@${account.username}` : 'Click to run Setup Wizard',
+            label: '1. Connect Instagram',
+            sub: account ? `@${account.username}` : 'One click with Instagram login',
             done: !!account,
-            step: 1 as const
+            action: onOpenSettings
           },
           {
-            label: '2. 60-Day Token Active',
-            sub: isLongLived ? `${expDays} days remaining` : account ? 'Short-lived (~1h) — Upgrade now' : 'Requires App ID & Secret',
+            label: '2. Access active',
+            sub: isLongLived ? `Renews automatically · ${expDays} days left` : account ? 'Expired. Reconnect to resume' : 'After connecting',
             done: isLongLived,
-            step: 2 as const
+            action: onOpenSettings
           },
           {
-            label: '3. Webhook Subscribed',
-            sub: isWebhookVerified ? 'Verified by Meta' : 'Copy /api/webhooks/instagram',
-            done: isWebhookVerified,
-            step: 3 as const
-          },
-          {
-            label: '4. Dashboard Locked',
-            sub: isLocked ? 'Password protected' : 'Click to set admin password',
-            done: isLocked,
-            step: 3 as const
+            label: '3. First automation live',
+            sub: liveAutomations ? `${liveAutomations} active` : 'Pick a Reel and add a keyword',
+            done: liveAutomations > 0,
+            action: () => onNavigate('reels')
           }
         ];
 
@@ -214,7 +203,7 @@ export const Overview: React.FC<OverviewProps> = ({
             {checklist.map((item, idx) => (
               <div
                 key={idx}
-                onClick={() => onOpenSettings && onOpenSettings(item.step)}
+                onClick={() => item.action?.()}
                 className="surface-card"
                 style={{
                   padding: '12px 14px',

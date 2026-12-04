@@ -6,7 +6,8 @@ import {
   History,
   Settings,
   RefreshCw,
-  Terminal
+  Terminal,
+  LogOut
 } from 'lucide-react';
 import { InstagramIcon } from './InstagramIcon';
 import { InstagramAccount } from '../types';
@@ -19,6 +20,8 @@ interface NavbarProps {
   isSyncing: boolean;
   onOpenSimulator: (mediaId?: string) => void;
   onOpenSettings: () => void;
+  userEmail?: string | null;
+  onSignOut: () => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -28,7 +31,9 @@ export const Navbar: React.FC<NavbarProps> = ({
   onSyncMedia,
   isSyncing,
   onOpenSimulator,
-  onOpenSettings
+  onOpenSettings,
+  userEmail,
+  onSignOut
 }) => {
   const navItems = [
     { id: 'overview', label: 'Overview', icon: BarChart3 },
@@ -186,9 +191,21 @@ export const Navbar: React.FC<NavbarProps> = ({
             onClick={onOpenSettings}
             className="btn-icon"
             style={{ width: 34, height: 34 }}
-            title="Meta Graph API & Webhook Settings"
+            title="Instagram account"
+            aria-label="Instagram account"
           >
             <Settings size={15} />
+          </button>
+
+          <button
+            type="button"
+            onClick={onSignOut}
+            className="btn-icon"
+            style={{ width: 34, height: 34 }}
+            title={userEmail ? `Sign out ${userEmail}` : 'Sign out'}
+            aria-label="Sign out"
+          >
+            <LogOut size={15} />
           </button>
         </div>
       </div>

@@ -116,11 +116,21 @@ All 15 tests run and pass in ~1.5s.
 
 ## 🛠️ Configuration & Environment Variables
 
-Copy `backend/.env.example` to `backend/.env`:
+Copy `backend/.env.example` to `backend/.env` and `frontend/.env.example` to `frontend/.env`.
+Database migrations run automatically on startup (`alembic upgrade head` does the same by hand).
 
 | Variable | Description | Default |
 |---|---|---|
 | `TOKEN_ENCRYPTION_KEY` | Fernet 32-byte urlsafe base64 key | **Required**, no default |
+| `SECRET_KEY` | Signs the Instagram OAuth `state` | **Required**, no default |
+| `SUPABASE_URL` | Supabase project URL; access tokens are verified against its JWKS | Required |
+| `SUPABASE_JWT_SECRET` | Only for Supabase projects still on legacy HS256 signing | empty |
+| `OWNER_EMAIL` | Claims the pre-multi-tenant data on first sign-in | empty |
+| `INSTAGRAM_APP_ID` / `INSTAGRAM_APP_SECRET` | Instagram Business Login app | fall back to `META_APP_*` |
+| `META_REDIRECT_URI` | OAuth callback: `https://<backend>/api/auth/meta/callback` | localhost |
+| `FRONTEND_URL` | Where users land after connecting Instagram | `http://localhost:5173` |
+| `RUN_WORKER_IN_PROCESS` | Process webhook jobs inside the API; set `false` and run `python -m app.worker` to scale | `true` |
+| `DM_HOURLY_LIMIT` | Per-account automated DMs per hour before jobs wait | `190` |
 | `PUBLIC_BASE_URL` | Public backend URL, enables click-tracked links in DMs | empty (no tracking) |
 | `DATABASE_URL` | SQLAlchemy database connection string | `sqlite:///./reelflow.db` |
 | `META_APP_ID` | Meta Developer App ID | Required for real API |

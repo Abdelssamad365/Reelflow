@@ -112,8 +112,14 @@ export interface WebhookStatus {
   has_saved_app_secret: boolean;
 }
 
-export interface LockStatus {
-  password_configured: boolean;
-  unlocked: boolean;
-  env_managed: boolean;
+export interface Workspace {
+  id: string;
+  name: string;
+  role: string;
+}
+
+export interface Me {
+  id: string;
+  email: string | null;
+  workspaces: Workspace[];
 }

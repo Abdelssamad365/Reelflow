@@ -5,37 +5,30 @@ import {
   OverviewMetrics,
   ActivityLogsResponse,
   WebhookStatus,
-  LockStatus
+  Me
 } from '../types';
+import { supabase } from './supabase';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api';
-const ADMIN_PASS_STORAGE_KEY = 'reelflow_admin_password';
+const WORKSPACE_STORAGE_KEY = 'reelflow_workspace_id';
 
-export function getStoredAdminPassword(): string {
-  try {
-    return localStorage.getItem(ADMIN_PASS_STORAGE_KEY) || '';
-  } catch {
-    return '';
-  }
+export function getActiveWorkspaceId(): string {
+  return localStorage.getItem(WORKSPACE_STORAGE_KEY) || '';
 }
 
-export function setStoredAdminPassword(password: string): void {
-  try {
-    if (password) {
-      localStorage.setItem(ADMIN_PASS_STORAGE_KEY, password);
-    } else {
-      localStorage.removeItem(ADMIN_PASS_STORAGE_KEY);
-    }
-  } catch {
-    // ignore storage errors
-  }
+export function setActiveWorkspaceId(id: string): void {
+  if (id) localStorage.setItem(WORKSPACE_STORAGE_KEY, id);
+  else localStorage.removeItem(WORKSPACE_STORAGE_KEY);
 }
 
 async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
-  const adminPassword = getStoredAdminPassword();
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  const workspaceId = getActiveWorkspaceId();
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
-    ...(adminPassword ? { 'X-Admin-Password': adminPassword } : {}),
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...(workspaceId ? { 'X-Workspace-Id': workspaceId } : {}),
     ...((options?.headers as Record<string, string>) || {}),
   };
 
@@ -61,18 +54,8 @@ async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
 }
 
 export const api = {
-  // Dashboard Lock & Security
-  getLockStatus: () => fetchJson<LockStatus>('/auth/lock-status'),
-  unlockDashboard: (password: string) =>
-    fetchJson<{ unlocked: boolean; message: string }>('/auth/unlock', {
-      method: 'POST',
-      body: JSON.stringify({ password }),
-    }),
-  setDashboardPassword: (new_password: string, current_password?: string) =>
-    fetchJson<{ success: boolean; password_configured: boolean; message: string }>('/auth/set-password', {
-      method: 'POST',
-      body: JSON.stringify({ new_password, current_password }),
-    }),
+  // User & Workspaces
+  getMe: () => fetchJson<Me>('/me'),
 
   // Webhooks Status & Test
   getWebhookStatus: () => fetchJson<WebhookStatus>('/webhooks/status'),
@@ -86,12 +69,9 @@ export const api = {
   getAccountStatus: () => fetchJson<InstagramAccount>('/auth/status'),
   getOAuthUrl: () => fetchJson<{ configured: boolean; oauth_url: string | null }>('/auth/oauth-url'),
   connectAccount: (data: {
-    code?: string;
     access_token?: string;
     username?: string;
     instagram_user_id?: string;
-    app_id?: string;
-    app_secret?: string;
   }) =>
     fetchJson<InstagramAccount>('/auth/connect', {
       method: 'POST',

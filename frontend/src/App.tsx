@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { CheckCircle2, X, Lock, ShieldCheck, AlertCircle } from 'lucide-react';
+import { CheckCircle2, X } from 'lucide-react';
+import type { Session } from '@supabase/supabase-js';
 import { Navbar } from './components/Navbar';
 import { Overview } from './components/Overview';
 import { ReelGallery } from './components/ReelGallery';
@@ -7,34 +8,37 @@ import { AutomationsList } from './components/AutomationsList';
 import { ActivityLogs } from './components/ActivityLogs';
 import { AutomationBuilder } from './components/AutomationBuilder';
 import { SimulatorModal } from './components/SimulatorModal';
-import { SettingsModal } from './components/SettingsModal';
-import { api, setStoredAdminPassword } from './services/api';
+import { AccountModal } from './components/AccountModal';
+import { AuthScreen } from './components/AuthScreen';
+import { api, getActiveWorkspaceId, setActiveWorkspaceId } from './services/api';
+import { supabase } from './services/supabase';
 import {
   InstagramAccount,
   MediaItem,
   Automation,
   OverviewMetrics,
   ActivityLogItem,
-  WebhookStatus,
-  LockStatus
+  Me
 } from './types';
 
+const OAUTH_ERRORS: Record<string, string> = {
+  cancelled: 'Instagram connection was cancelled.',
+  expired: 'That connection link expired. Please try again.',
+  forbidden: "You don't have access to that workspace.",
+  exchange_failed: "Instagram didn't accept the connection. Please try again.",
+};
+
 export const App: React.FC = () => {
+  const [session, setSession] = useState<Session | null | undefined>(undefined); // undefined = loading
+  const [me, setMe] = useState<Me | null>(null);
   const [activeTab, setActiveTab] = useState('overview');
   const [account, setAccount] = useState<InstagramAccount | null>(null);
   const [media, setMedia] = useState<MediaItem[]>([]);
   const [automations, setAutomations] = useState<Automation[]>([]);
   const [metrics, setMetrics] = useState<OverviewMetrics | null>(null);
   const [activityLogs, setActivityLogs] = useState<ActivityLogItem[]>([]);
-  const [webhookStatus, setWebhookStatus] = useState<WebhookStatus | null>(null);
-  const [lockStatus, setLockStatus] = useState<LockStatus | null>(null);
   const [isSyncing, setIsSyncing] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
-
-  // Unlock Screen State
-  const [unlockPasswordInput, setUnlockPasswordInput] = useState('');
-  const [unlockError, setUnlockError] = useState<string | null>(null);
-  const [isUnlocking, setIsUnlocking] = useState(false);
 
   // Modal States
   const [builderOpen, setBuilderOpen] = useState(false);
@@ -45,12 +49,7 @@ export const App: React.FC = () => {
   const [simulatorTargetMediaId, setSimulatorTargetMediaId] = useState<string | undefined>(undefined);
 
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [settingsInitialStep, setSettingsInitialStep] = useState<1 | 2 | 3 | undefined>(undefined);
-
-  const openSettingsAtStep = (step?: 1 | 2 | 3) => {
-    setSettingsInitialStep(step);
-    setSettingsOpen(true);
-  };
+  const openSettingsAtStep = () => setSettingsOpen(true);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -59,21 +58,12 @@ export const App: React.FC = () => {
 
   const loadData = async () => {
     try {
-      const lock = await api.getLockStatus().catch(() => null);
-      if (lock) {
-        setLockStatus(lock);
-        if (lock.password_configured && !lock.unlocked) {
-          return;
-        }
-      }
-
-      const [acc, med, autos, met, acts, wh] = await Promise.all([
+      const [acc, med, autos, met, acts] = await Promise.all([
         api.getAccountStatus().catch(() => null),
         api.listMedia().catch(() => []),
         api.listAutomations().catch(() => []),
         api.getOverviewMetrics().catch(() => null),
         api.getActivityLogs({ limit: 50 }).catch(() => ({ items: [], total: 0 })),
-        api.getWebhookStatus().catch(() => null),
       ]);
 
       setAccount(acc || null);
@@ -81,32 +71,51 @@ export const App: React.FC = () => {
       setAutomations(autos);
       if (met) setMetrics(met);
       setActivityLogs(acts.items);
-      if (wh) setWebhookStatus(wh);
     } catch (err) {
       console.error('Failed to load initial data:', err);
     }
   };
 
+  // Session: Supabase keeps it in storage and refreshes tokens itself.
   useEffect(() => {
-    loadData();
+    supabase.auth.getSession().then(({ data }) => setSession(data.session));
+    const { data } = supabase.auth.onAuthStateChange((_event, s) => setSession(s));
+    return () => data.subscription.unsubscribe();
   }, []);
 
-  const handleUnlockDashboard = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!unlockPasswordInput.trim()) return;
-    setIsUnlocking(true);
-    setUnlockError(null);
-    try {
-      await api.unlockDashboard(unlockPasswordInput.trim());
-      setStoredAdminPassword(unlockPasswordInput.trim());
-      setUnlockPasswordInput('');
-      await loadData();
-      showToast('Dashboard unlocked.');
-    } catch (err: any) {
-      setUnlockError(err.message || 'Invalid password');
-    } finally {
-      setIsUnlocking(false);
-    }
+  // On sign-in: load the user's workspaces, keep the last-used one if still a member.
+  const userId = session?.user.id;
+  useEffect(() => {
+    if (!userId) return;
+    api.getMe().then((profile) => {
+      setMe(profile);
+      const stored = getActiveWorkspaceId();
+      const ws = profile.workspaces.find((w) => w.id === stored) || profile.workspaces[0];
+      setActiveWorkspaceId(ws?.id || '');
+      loadData();
+    }).catch((err) => showToast(`Couldn't load your workspace: ${err.message}`));
+  }, [userId]);
+
+  // Result of the Instagram OAuth redirect
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('connected')) showToast('Instagram account connected.');
+    const oauthError = params.get('oauth_error');
+    if (oauthError) showToast(OAUTH_ERRORS[oauthError] || oauthError);
+    if (params.has('connected') || oauthError) window.history.replaceState({}, '', window.location.pathname);
+  }, []);
+
+  const handleSignOut = async () => {
+    // Revoke server-side; if Supabase is unreachable, still forget the session on this device.
+    const { error } = await supabase.auth.signOut();
+    if (error) await supabase.auth.signOut({ scope: 'local' });
+    setActiveWorkspaceId('');
+    setMe(null);
+    setAccount(null);
+    setMedia([]);
+    setAutomations([]);
+    setMetrics(null);
+    setActivityLogs([]);
   };
 
   const handleSyncMedia = async () => {
@@ -179,103 +188,8 @@ export const App: React.FC = () => {
     setSimulatorOpen(true);
   };
 
-  if (lockStatus?.password_configured && !lockStatus?.unlocked) {
-    return (
-      <div
-        style={{
-          minHeight: '100vh',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: 24,
-          background: 'var(--bg-canvas)'
-        }}
-      >
-        <div
-          className="surface-card animate-fade-in"
-          style={{
-            maxWidth: 420,
-            width: '100%',
-            padding: '32px 28px',
-            border: '1px solid var(--border-strong)',
-            boxShadow: 'var(--shadow-modal)'
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
-            <div
-              style={{
-                width: 42,
-                height: 42,
-                borderRadius: 10,
-                background: 'rgba(139, 92, 246, 0.14)',
-                border: '1px solid rgba(139, 92, 246, 0.3)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: '#c4b5fd'
-              }}
-            >
-              <Lock size={20} />
-            </div>
-            <div>
-              <h2 style={{ fontSize: '1.125rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-                ReelFlow Workspace Locked
-              </h2>
-              <p style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: 2 }}>
-                Enter your single-user Admin Password to access this dashboard
-              </p>
-            </div>
-          </div>
-
-          {unlockError && (
-            <div
-              style={{
-                padding: '10px 12px',
-                borderRadius: 8,
-                background: 'var(--status-danger-bg)',
-                border: '1px solid var(--status-danger-border)',
-                color: 'var(--status-danger-text)',
-                fontSize: '0.75rem',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-                marginBottom: 14
-              }}
-            >
-              <AlertCircle size={14} />
-              <span>{unlockError}</span>
-            </div>
-          )}
-
-          <form onSubmit={handleUnlockDashboard} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <div>
-              <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 500, color: 'var(--text-secondary)', marginBottom: 6 }}>
-                Admin Password
-              </label>
-              <input
-                type="password"
-                className="input-text"
-                placeholder="Enter your dashboard password..."
-                value={unlockPasswordInput}
-                onChange={(e) => setUnlockPasswordInput(e.target.value)}
-                autoFocus
-                required
-              />
-            </div>
-            <button
-              type="submit"
-              className="btn-primary"
-              disabled={isUnlocking || !unlockPasswordInput.trim()}
-              style={{ width: '100%', justifyContent: 'center', height: 38 }}
-            >
-              <ShieldCheck size={16} />
-              {isUnlocking ? 'Verifying...' : 'Unlock Dashboard'}
-            </button>
-          </form>
-        </div>
-      </div>
-    );
-  }
+  if (session === undefined) return null;
+  if (!session) return <AuthScreen />;
 
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
@@ -327,7 +241,9 @@ export const App: React.FC = () => {
         onSyncMedia={handleSyncMedia}
         isSyncing={isSyncing}
         onOpenSimulator={handleOpenSimulator}
-        onOpenSettings={() => openSettingsAtStep(undefined)}
+        onOpenSettings={() => openSettingsAtStep()}
+        userEmail={me?.email}
+        onSignOut={handleSignOut}
       />
 
       {/* Main Workspace Area */}
@@ -337,11 +253,9 @@ export const App: React.FC = () => {
             metrics={metrics}
             account={account}
             recentActivity={activityLogs}
-            webhookStatus={webhookStatus}
-            lockStatus={lockStatus}
             onNavigate={setActiveTab}
             onOpenSimulator={() => handleOpenSimulator()}
-            onOpenSettings={(step) => openSettingsAtStep(step)}
+            onOpenSettings={() => openSettingsAtStep()}
           />
         )}
 
@@ -351,7 +265,7 @@ export const App: React.FC = () => {
             account={account}
             onConfigureAutomation={handleConfigureFromReel}
             onOpenSimulator={handleOpenSimulator}
-            onOpenSettings={() => openSettingsAtStep(undefined)}
+            onOpenSettings={() => openSettingsAtStep()}
           />
         )}
 
@@ -360,7 +274,7 @@ export const App: React.FC = () => {
             automations={automations}
             media={media}
             account={account}
-            onOpenSettings={() => openSettingsAtStep(undefined)}
+            onOpenSettings={() => openSettingsAtStep()}
             onEdit={(auto) => {
               setEditingAutomation(auto);
               const m = media.find((item) => item.media_id === auto.media_id) || null;
@@ -408,13 +322,9 @@ export const App: React.FC = () => {
       )}
 
       {settingsOpen && (
-        <SettingsModal
+        <AccountModal
           account={account}
-          initialStep={settingsInitialStep}
-          onClose={() => {
-            setSettingsOpen(false);
-            setSettingsInitialStep(undefined);
-          }}
+          onClose={() => setSettingsOpen(false)}
           onAccountUpdated={loadData}
         />
       )}
