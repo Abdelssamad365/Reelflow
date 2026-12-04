@@ -6,7 +6,10 @@ from sqlalchemy.orm import sessionmaker
 
 from app.database import Base
 from app.main import app as fastapi_app
-from app.models import InstagramAccount, Automation, Resource
+from app.models import InstagramAccount, Automation, Resource, Workspace
+from app import worker
+from tests.conftest import auth_headers
+import asyncio
 from app.services.execution_engine import execution_engine, GATE_PAYLOAD_PREFIX
 from app.services.meta_client import meta_client
 from app.services.token_vault import token_vault
@@ -17,7 +20,11 @@ def db():
     engine = create_engine("sqlite:///:memory:", connect_args={"check_same_thread": False})
     Base.metadata.create_all(bind=engine)
     session = sessionmaker(bind=engine)()
+    ws = Workspace(name="T")
+    session.add(ws)
+    session.flush()
     session.add(InstagramAccount(
+        workspace_id=ws.id,
         instagram_user_id="ig_1", username="creator",
         encrypted_access_token=token_vault.encrypt("tok"), connection_status="CONNECTED"
     ))
@@ -28,7 +35,7 @@ def db():
 
 def _automation(db, **kw):
     account = db.query(InstagramAccount).first()
-    auto = Automation(instagram_account_id=account.id, media_id="reel_1", status="ACTIVE",
+    auto = Automation(workspace_id=account.workspace_id, instagram_account_id=account.id, media_id="reel_1", status="ACTIVE",
                       dm_flow_enabled=True, dm_message_text="Here you go {{commenter_name}}", **kw)
     db.add(auto)
     db.commit()
@@ -85,7 +92,7 @@ async def test_second_rule_on_same_reel_matches(db):
 
 
 def test_webhook_tap_and_tracked_click_end_to_end():
-    client = TestClient(fastapi_app)
+    client = TestClient(fastapi_app, headers=auth_headers())
     account = client.get("/api/auth/status").json()
     media_id = client.get("/api/media").json()[1]["media_id"]
     for a in client.get("/api/automations").json():
@@ -106,8 +113,9 @@ def test_webhook_tap_and_tracked_click_end_to_end():
         "message": {"mid": "m1", "text": "I've followed! ✅",
                     "quick_reply": {"payload": f"{GATE_PAYLOAD_PREFIX}{sim['execution_id']}"}},
     }]}]}
-    res = client.post("/api/webhooks/instagram", json=tap).json()
-    assert res["results"][0]["status"] == "DELIVERED"
+    assert client.post("/api/webhooks/instagram", json=tap).json()["queued"] == 1
+    assert asyncio.run(worker.run_once()) == 1
+    assert client.get("/api/analytics/activity").json()["items"][0]["resource_delivered"] is True
 
     clicks_before = client.get("/api/analytics/overview").json()["link_clicks"]
     redirect = client.get(f"/r/{auto['resources'][0]['id']}?e={sim['execution_id']}", follow_redirects=False)

@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime, timezone
-from sqlalchemy import Column, String, DateTime, Text
+from sqlalchemy import Column, String, DateTime, Text, ForeignKey
 from sqlalchemy.orm import relationship
 from app.database import Base
 
@@ -13,6 +13,7 @@ class InstagramAccount(Base):
     __tablename__ = "instagram_accounts"
 
     id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    workspace_id = Column(String, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
     instagram_user_id = Column(String, unique=True, nullable=False, index=True)
     username = Column(String, nullable=False, index=True)
     name = Column(String, nullable=True)
@@ -54,3 +55,8 @@ def set_system_setting(db, key: str, value: str | None) -> None:
         item = SystemSetting(key=key, value=value)
         db.add(item)
     db.commit()
+
+
+def workspace_account(db, workspace_id: str) -> "InstagramAccount | None":
+    """The workspace's connected Instagram account (one per workspace for now)."""
+    return db.query(InstagramAccount).filter(InstagramAccount.workspace_id == workspace_id)         .order_by(InstagramAccount.created_at).first()

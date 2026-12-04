@@ -97,7 +97,12 @@ class ExecutionEngine:
                 "event_id": existing_event.id
             }
 
+        account = db.query(InstagramAccount).filter(InstagramAccount.id == instagram_account_id).first()
+        if not account:
+            return {"status": "ERROR", "message": f"Instagram account {instagram_account_id} not found"}
+
         comment_event = CommentEvent(
+            workspace_id=account.workspace_id,
             instagram_account_id=instagram_account_id,
             media_id=media_id,
             comment_id=comment_id,
@@ -110,13 +115,7 @@ class ExecutionEngine:
         db.commit()
         db.refresh(comment_event)
 
-        # Step 2: Fetch Account & Access Token
-        account = db.query(InstagramAccount).filter(InstagramAccount.id == instagram_account_id).first()
-        if not account:
-            comment_event.processing_status = "FAILED"
-            db.commit()
-            return {"status": "ERROR", "message": f"Instagram account {instagram_account_id} not found"}
-
+        # Step 2: Access Token
         decrypted_token = token_vault.decrypt(account.encrypted_access_token)
 
         # Step 3: Candidate automations — this Reel's rules first, then account-wide defaults,
@@ -174,6 +173,7 @@ class ExecutionEngine:
 
         # Step 6: Create Execution Record
         execution = AutomationExecution(
+            workspace_id=account.workspace_id,
             automation_id=automation.id,
             comment_event_id=comment_event.id,
             status="SUCCESS",

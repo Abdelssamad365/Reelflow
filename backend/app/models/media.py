@@ -13,6 +13,7 @@ class Media(Base):
     __tablename__ = "media"
 
     id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    workspace_id = Column(String, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
     instagram_account_id = Column(String, ForeignKey("instagram_accounts.id", ondelete="CASCADE"), nullable=False, index=True)
     media_id = Column(String, unique=True, nullable=False, index=True)
     media_type = Column(String, nullable=False)  # REELS, VIDEO, IMAGE, CAROUSEL_ALBUM

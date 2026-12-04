@@ -7,7 +7,8 @@ class Settings(BaseSettings):
     APP_NAME: str = "ReelFlow"
     DEBUG: bool = True
     PORT: int = 8000
-    SECRET_KEY: str = "dev-secret-key-reelflow-automation-32chars-minimum"
+    # Required: signs OAuth state. Generate: python -c "import secrets; print(secrets.token_urlsafe(48))"
+    SECRET_KEY: str
     # Required, no default: a key committed to the repo protects nothing.
     # Generate: python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
     TOKEN_ENCRYPTION_KEY: str
@@ -24,8 +25,26 @@ class Settings(BaseSettings):
     # in DMs; when empty, buttons point straight at the destination and clicks aren't counted.
     PUBLIC_BASE_URL: str = ""
 
-    # Optional Admin Password to lock the single-user dashboard
-    ADMIN_PASSWORD: str = ""
+    # Instagram Business Login app (Meta dashboard > Instagram > API setup with Instagram login).
+    # Falls back to the Meta app credentials when not set separately.
+    INSTAGRAM_APP_ID: str = ""
+    INSTAGRAM_APP_SECRET: str = ""
+
+    # Where the browser goes after the Instagram OAuth callback
+    FRONTEND_URL: str = "http://localhost:5173"
+
+    # Supabase Auth: https://<project>.supabase.co. Tokens are verified against the project's JWKS.
+    SUPABASE_URL: str = ""
+    # Only for projects still on the legacy shared-secret (HS256) signing key
+    SUPABASE_JWT_SECRET: str = ""
+
+    # The user with this email claims the pre-multi-tenant data on first login
+    OWNER_EMAIL: str = ""
+
+    # Webhook worker: runs inside the API process unless disabled (then run `python -m app.worker`)
+    RUN_WORKER_IN_PROCESS: bool = True
+    # Meta caps automated DMs per account per hour; stay under it and queue the rest
+    DM_HOURLY_LIMIT: int = 190
 
     # When false, uses real Meta Graph API for production interactions
     MOCK_META_API: bool = False
@@ -44,3 +63,8 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
+
+
+def instagram_app_credentials() -> tuple[str, str]:
+    return (settings.INSTAGRAM_APP_ID or settings.META_APP_ID,
+            settings.INSTAGRAM_APP_SECRET or settings.META_APP_SECRET)

@@ -1,6 +1,7 @@
 import pytest
 from fastapi.testclient import TestClient
 from app.main import app as fastapi_app
+from tests.conftest import auth_headers
 from app.database import engine, Base
 from app import models  # ensure models are loaded
 
@@ -10,7 +11,8 @@ Base.metadata.create_all(bind=engine)
 
 @pytest.fixture
 def client():
-    return TestClient(fastapi_app)
+    # One user for the module: these tests build on each other (status connects the mock account)
+    return TestClient(fastapi_app, headers=auth_headers(sub="api-endpoints-user"))
 
 
 def test_health_endpoint(client):

@@ -16,6 +16,7 @@ class CommentEvent(Base):
     )
 
     id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    workspace_id = Column(String, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
     instagram_account_id = Column(String, ForeignKey("instagram_accounts.id", ondelete="CASCADE"), nullable=False, index=True)
     media_id = Column(String, nullable=False, index=True)
     comment_id = Column(String, nullable=False, index=True)
@@ -35,6 +36,7 @@ class AutomationExecution(Base):
     __tablename__ = "automation_executions"
 
     id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    workspace_id = Column(String, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
     automation_id = Column(String, ForeignKey("automations.id", ondelete="CASCADE"), nullable=False, index=True)
     comment_event_id = Column(String, ForeignKey("comment_events.id", ondelete="CASCADE"), nullable=False, index=True)
 
@@ -68,6 +70,7 @@ class LinkClick(Base):
     __tablename__ = "link_clicks"
 
     id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    workspace_id = Column(String, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
     resource_id = Column(String, ForeignKey("resources.id", ondelete="CASCADE"), nullable=False, index=True)
     execution_id = Column(String, ForeignKey("automation_executions.id", ondelete="SET NULL"), nullable=True, index=True)
     clicked_at = Column(DateTime, default=utcnow)

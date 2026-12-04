@@ -3,8 +3,10 @@ import random
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
+from app.auth import get_workspace
 from app.database import get_db
-from app.models.account import InstagramAccount
+from app.models import Workspace
+from app.models.account import workspace_account
 from app.schemas.webhook import SimulateCommentRequest, SimulateGateTapRequest
 from app.services.execution_engine import execution_engine
 
@@ -12,13 +14,13 @@ router = APIRouter(prefix="/api/simulator", tags=["Local Simulator"])
 
 
 @router.post("/comment")
-async def simulate_comment_event(payload: SimulateCommentRequest, db: Session = Depends(get_db)):
+async def simulate_comment_event(payload: SimulateCommentRequest, ws: Workspace = Depends(get_workspace), db: Session = Depends(get_db)):
     """
     Test harness endpoint to simulate an incoming comment event on any Reel.
     Executes the exact same pipeline (evaluator, replier, DM, follower gate, logger)
     and returns full diagnostic trace.
     """
-    account = db.query(InstagramAccount).first()
+    account = workspace_account(db, ws.id)
     if not account:
         raise HTTPException(status_code=400, detail="Please connect an Instagram account first")
 
@@ -46,12 +48,12 @@ async def simulate_comment_event(payload: SimulateCommentRequest, db: Session = 
 
 
 @router.post("/gate-tap")
-async def simulate_gate_tap(payload: SimulateGateTapRequest, db: Session = Depends(get_db)):
+async def simulate_gate_tap(payload: SimulateGateTapRequest, ws: Workspace = Depends(get_workspace), db: Session = Depends(get_db)):
     """
     Simulates the commenter tapping "I've followed" in the gate DM,
     which delivers the link buttons (same code path as the real messaging webhook).
     """
-    account = db.query(InstagramAccount).first()
+    account = workspace_account(db, ws.id)
     if not account:
         raise HTTPException(status_code=400, detail="Please connect an Instagram account first")
 

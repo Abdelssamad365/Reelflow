@@ -3,8 +3,9 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 from sqlalchemy import func
 
+from app.auth import get_workspace
 from app.database import get_db
-from app.models.account import InstagramAccount
+from app.models import Workspace
 from app.models.media import Media
 from app.models.automation import Automation
 from app.models.execution import CommentEvent, AutomationExecution, LinkClick
@@ -14,34 +15,34 @@ router = APIRouter(prefix="/api/analytics", tags=["Analytics & Activity Logs"])
 
 
 @router.get("/overview", response_model=OverviewMetrics)
-def get_overview_metrics(db: Session = Depends(get_db)):
+def get_overview_metrics(ws: Workspace = Depends(get_workspace), db: Session = Depends(get_db)):
     """
     Computes high-level KPI metrics for the dashboard overview.
     """
-    total_comments = db.query(CommentEvent).count()
-    active_automations = db.query(Automation).filter(Automation.status == "ACTIVE").count()
-    total_reels = db.query(Media).count()
+    total_comments = db.query(CommentEvent).filter(CommentEvent.workspace_id == ws.id).count()
+    active_automations = db.query(Automation).filter(Automation.workspace_id == ws.id).filter(Automation.status == "ACTIVE").count()
+    total_reels = db.query(Media).filter(Media.workspace_id == ws.id).count()
 
-    total_executions = db.query(AutomationExecution).count()
-    matched_comments = db.query(AutomationExecution).filter(
+    total_executions = db.query(AutomationExecution).filter(AutomationExecution.workspace_id == ws.id).count()
+    matched_comments = db.query(AutomationExecution).filter(AutomationExecution.workspace_id == ws.id).filter(
         AutomationExecution.status.in_(["SUCCESS", "PARTIAL"])
     ).count()
 
-    public_replies = db.query(AutomationExecution).filter(
+    public_replies = db.query(AutomationExecution).filter(AutomationExecution.workspace_id == ws.id).filter(
         AutomationExecution.public_reply_sent == True
     ).count()
 
-    dms_sent = db.query(AutomationExecution).filter(
+    dms_sent = db.query(AutomationExecution).filter(AutomationExecution.workspace_id == ws.id).filter(
         AutomationExecution.dm_sent == True
     ).count()
 
-    resources_delivered = db.query(AutomationExecution).filter(
+    resources_delivered = db.query(AutomationExecution).filter(AutomationExecution.workspace_id == ws.id).filter(
         AutomationExecution.resource_delivered == True
     ).count()
 
-    link_clicks = db.query(LinkClick).count()
+    link_clicks = db.query(LinkClick).filter(LinkClick.workspace_id == ws.id).count()
 
-    failed_actions = db.query(AutomationExecution).filter(
+    failed_actions = db.query(AutomationExecution).filter(AutomationExecution.workspace_id == ws.id).filter(
         AutomationExecution.status == "FAILED"
     ).count()
 
@@ -68,12 +69,13 @@ def get_activity_logs(
     search: Optional[str] = Query(None, description="Search comment or username"),
     limit: int = Query(50, le=100),
     offset: int = Query(0, ge=0),
+    ws: Workspace = Depends(get_workspace),
     db: Session = Depends(get_db)
 ):
     """
     Returns searchable, filterable activity history of received comments and attempted actions.
     """
-    query = db.query(AutomationExecution).join(CommentEvent)
+    query = db.query(AutomationExecution).filter(AutomationExecution.workspace_id == ws.id).join(CommentEvent)
 
     if media_id:
         query = query.filter(CommentEvent.media_id == media_id)

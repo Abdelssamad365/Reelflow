@@ -3,8 +3,10 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
+from app.auth import get_workspace
 from app.database import get_db
-from app.models.account import InstagramAccount
+from app.models import Workspace
+from app.models.account import workspace_account
 from app.models.media import Media
 from app.models.automation import Automation
 from app.schemas.media import MediaResponse
@@ -16,7 +18,9 @@ router = APIRouter(prefix="/api/media", tags=["Reels & Media"])
 
 def _map_media_response(media: Media, db: Session) -> MediaResponse:
     # Check for active or paused automation for this media
-    automation = db.query(Automation).filter(Automation.media_id == media.media_id).first()
+    automation = db.query(Automation).filter(
+        Automation.workspace_id == media.workspace_id, Automation.media_id == media.media_id
+    ).first()
     status = automation.status if automation else "NONE"
     automation_id = automation.id if automation else None
 
@@ -41,19 +45,20 @@ async def list_media(
     media_type: Optional[str] = Query(None, description="Filter by media_type (e.g. REELS, VIDEO)"),
     status: Optional[str] = Query(None, description="Filter by automation_status (ACTIVE, NONE, etc.)"),
     search: Optional[str] = Query(None, description="Search in caption"),
+    ws: Workspace = Depends(get_workspace),
     db: Session = Depends(get_db)
 ):
     """
     Lists synced Reels and Posts. Automatically triggers initial sync if empty.
     """
-    account = db.query(InstagramAccount).first()
+    account = workspace_account(db, ws.id)
     if not account:
         return []
 
     # If media table is empty, auto-sync
     media_count = db.query(Media).filter(Media.instagram_account_id == account.id).count()
     if media_count == 0:
-        await sync_media(db)
+        await sync_media(ws, db)
 
     query = db.query(Media).filter(Media.instagram_account_id == account.id)
 
@@ -75,11 +80,11 @@ async def list_media(
 
 
 @router.post("/sync", response_model=List[MediaResponse])
-async def sync_media(db: Session = Depends(get_db)):
+async def sync_media(ws: Workspace = Depends(get_workspace), db: Session = Depends(get_db)):
     """
     Fetches the latest media and Reels from Instagram Graph API.
     """
-    account = db.query(InstagramAccount).first()
+    account = workspace_account(db, ws.id)
     if not account:
         raise HTTPException(status_code=404, detail="No connected account found to sync media")
 
@@ -95,7 +100,7 @@ async def sync_media(db: Session = Depends(get_db)):
     synced_items = []
     for item in raw_items:
         media_id = item["id"]
-        existing = db.query(Media).filter(Media.media_id == media_id).first()
+        existing = db.query(Media).filter(Media.workspace_id == ws.id, Media.media_id == media_id).first()
 
         pub_date = None
         if item.get("timestamp"):
@@ -112,6 +117,7 @@ async def sync_media(db: Session = Depends(get_db)):
             synced_items.append(existing)
         else:
             new_media = Media(
+                workspace_id=ws.id,
                 instagram_account_id=account.id,
                 media_id=media_id,
                 media_type=item.get("media_type", "VIDEO"),
@@ -133,11 +139,11 @@ async def sync_media(db: Session = Depends(get_db)):
 
 
 @router.get("/{media_id}", response_model=MediaResponse)
-def get_media_detail(media_id: str, db: Session = Depends(get_db)):
+def get_media_detail(media_id: str, ws: Workspace = Depends(get_workspace), db: Session = Depends(get_db)):
     """
     Returns media details and linked automation status.
     """
-    media = db.query(Media).filter(Media.media_id == media_id).first()
+    media = db.query(Media).filter(Media.workspace_id == ws.id, Media.media_id == media_id).first()
     if not media:
         raise HTTPException(status_code=404, detail=f"Media {media_id} not found")
 

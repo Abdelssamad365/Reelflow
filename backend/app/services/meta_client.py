@@ -1,7 +1,7 @@
 import time
 import httpx
 from typing import List, Dict, Any, Optional
-from app.config import settings
+from app.config import settings, instagram_app_credentials
 
 
 class MetaApiClient:
@@ -12,6 +12,13 @@ class MetaApiClient:
     """
 
     GRAPH_URL = "https://graph.facebook.com/v20.0"
+    IG_GRAPH_URL = "https://graph.instagram.com/v21.0"
+
+    @classmethod
+    def host_for(cls, access_token: str) -> str:
+        # ponytail: Instagram-login tokens start with "IG" and only work on graph.instagram.com;
+        # Facebook-login tokens ("EAA...") use graph.facebook.com.
+        return cls.IG_GRAPH_URL if access_token.startswith("IG") else cls.GRAPH_URL
 
     def __init__(self, mock_mode: Optional[bool] = None):
         self.mock_mode = mock_mode if mock_mode is not None else settings.MOCK_META_API
@@ -206,79 +213,73 @@ class MetaApiClient:
                 "and granted permissions: instagram_basic, instagram_manage_comments, instagram_manage_messages."
             )
 
-    async def exchange_code_for_token(self, code: str) -> Dict[str, Any]:
+    async def exchange_instagram_code(self, code: str) -> Dict[str, Any]:
         """
-        Exchanges OAuth code for short-lived token, then converts to long-lived 60-day token.
+        Business Login for Instagram: code -> short-lived token -> 60-day token -> account profile.
         """
         if self.mock_mode:
             return {
-                "access_token": f"mock_meta_token_{int(time.time())}",
-                "expires_in": 5184000,  # 60 days in seconds
-                "token_type": "bearer",
-                "instagram_user_id": "17841405556677889",
+                "access_token": f"IGmock_{int(time.time())}",
+                "expires_in": 5184000,
+                "instagram_user_id": f"mock_{code}",
                 "username": "reelflow_creator",
                 "name": "ReelFlow Creator Lab",
                 "profile_picture_url": "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150"
             }
 
+        app_id, app_secret = instagram_app_credentials()
         async with httpx.AsyncClient(timeout=15.0) as client:
-            # Step 1: Exchange code
-            token_resp = await client.get(
-                f"{self.GRAPH_URL}/oauth/access_token",
-                params={
-                    "client_id": settings.META_APP_ID,
-                    "client_secret": settings.META_APP_SECRET,
+            short_resp = await client.post(
+                "https://api.instagram.com/oauth/access_token",
+                data={
+                    "client_id": app_id,
+                    "client_secret": app_secret,
+                    "grant_type": "authorization_code",
                     "redirect_uri": settings.META_REDIRECT_URI,
                     "code": code,
-                }
+                },
             )
-            token_resp.raise_for_status()
-            short_lived = token_resp.json()
-            short_token = short_lived.get("access_token")
+            short_resp.raise_for_status()
+            short = short_resp.json()
+            short = (short.get("data") or [short])[0]  # docs show both shapes
 
-            # Step 2: Exchange for long-lived token
             long_resp = await client.get(
-                f"{self.GRAPH_URL}/oauth/access_token",
-                params={
-                    "grant_type": "fb_exchange_token",
-                    "client_id": settings.META_APP_ID,
-                    "client_secret": settings.META_APP_SECRET,
-                    "fb_exchange_token": short_token,
-                }
+                "https://graph.instagram.com/access_token",
+                params={"grant_type": "ig_exchange_token", "client_secret": app_secret,
+                        "access_token": short["access_token"]},
             )
             long_resp.raise_for_status()
             long_lived = long_resp.json()
-            long_token = long_lived.get("access_token", short_token)
-            expires_in = long_lived.get("expires_in", 5184000)
+            token = long_lived["access_token"]
 
-            # Step 3: Fetch linked Instagram Business Account
-            accounts_resp = await client.get(
-                f"{self.GRAPH_URL}/me/accounts",
-                params={
-                    "access_token": long_token,
-                    "fields": "instagram_business_account{id,username,name,profile_picture_url}"
-                }
+            me_resp = await client.get(
+                f"{self.IG_GRAPH_URL}/me",
+                params={"access_token": token, "fields": "user_id,username,name,profile_picture_url"},
             )
-            accounts_resp.raise_for_status()
-            data = accounts_resp.json().get("data", [])
+            me_resp.raise_for_status()
+            me = me_resp.json()
 
-            ig_account = None
-            for page in data:
-                if "instagram_business_account" in page:
-                    ig_account = page["instagram_business_account"]
-                    break
+        return {
+            "access_token": token,
+            "expires_in": long_lived.get("expires_in", 5184000),
+            # user_id is the professional account ID that webhooks send as entry.id
+            "instagram_user_id": str(me.get("user_id") or short.get("user_id")),
+            "username": me.get("username", "instagram_user"),
+            "name": me.get("name"),
+            "profile_picture_url": me.get("profile_picture_url"),
+        }
 
-            if not ig_account:
-                raise ValueError("No Instagram Business or Creator account connected to your Facebook Pages.")
-
-            return {
-                "access_token": long_token,
-                "expires_in": expires_in,
-                "instagram_user_id": ig_account["id"],
-                "username": ig_account.get("username", "instagram_user"),
-                "name": ig_account.get("name"),
-                "profile_picture_url": ig_account.get("profile_picture_url")
-            }
+    async def refresh_instagram_token(self, access_token: str) -> Dict[str, Any]:
+        """Extends a long-lived Instagram-login token for another 60 days."""
+        if self.mock_mode:
+            return {"access_token": access_token, "expires_in": 5184000}
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            resp = await client.get(
+                "https://graph.instagram.com/refresh_access_token",
+                params={"grant_type": "ig_refresh_token", "access_token": access_token},
+            )
+            resp.raise_for_status()
+            return resp.json()
 
     async def fetch_media(self, instagram_user_id: str, access_token: str) -> List[Dict[str, Any]]:
         """
@@ -287,7 +288,7 @@ class MetaApiClient:
         if self.mock_mode:
             return [
                 {
-                    "id": "reel_17992837461928301",
+                    "id": f"reel_17992837461928301_{instagram_user_id}",
                     "media_type": "VIDEO",
                     "media_product_type": "REELS",
                     "caption": "🔥 Drop 'PLAYBOOK' in the comments to receive our 2026 Creator Growth Masterclass PDF directly to your DMs! 🚀 #creatorgrowth #instagramtips #viralreels",
@@ -297,7 +298,7 @@ class MetaApiClient:
                     "timestamp": "2026-10-25T14:30:00Z"
                 },
                 {
-                    "id": "reel_17992837461928302",
+                    "id": f"reel_17992837461928302_{instagram_user_id}",
                     "media_type": "VIDEO",
                     "media_product_type": "REELS",
                     "caption": "Stop wasting time writing manual replies! Comment 'GUIDE' to test our new automation setup! 👇",
@@ -307,7 +308,7 @@ class MetaApiClient:
                     "timestamp": "2026-10-24T18:00:00Z"
                 },
                 {
-                    "id": "reel_17992837461928303",
+                    "id": f"reel_17992837461928303_{instagram_user_id}",
                     "media_type": "VIDEO",
                     "media_product_type": "REELS",
                     "caption": "5 Secret tactics top agencies use to scale their engagement. Comment 'SECRET' to unlock the PDF checklist.",
@@ -317,7 +318,7 @@ class MetaApiClient:
                     "timestamp": "2026-10-22T09:15:00Z"
                 },
                 {
-                    "id": "post_17992837461928304",
+                    "id": f"post_17992837461928304_{instagram_user_id}",
                     "media_type": "IMAGE",
                     "media_product_type": "FEED",
                     "caption": "Infographic: The anatomy of a viral Reel in 2026. Save this post for your next batch creation day!",
@@ -330,7 +331,7 @@ class MetaApiClient:
 
         async with httpx.AsyncClient(timeout=20.0) as client:
             resp = await client.get(
-                f"{self.GRAPH_URL}/{instagram_user_id}/media",
+                f"{self.host_for(access_token)}/{instagram_user_id}/media",
                 params={
                     "access_token": access_token,
                     "fields": "id,caption,media_type,media_product_type,thumbnail_url,permalink,timestamp,comments_count",
@@ -353,7 +354,7 @@ class MetaApiClient:
 
         async with httpx.AsyncClient(timeout=10.0) as client:
             resp = await client.post(
-                f"{self.GRAPH_URL}/{comment_id}/replies",
+                f"{self.host_for(access_token)}/{comment_id}/replies",
                 params={"access_token": access_token},
                 json={"message": message}
             )
@@ -421,7 +422,7 @@ class MetaApiClient:
 
         async with httpx.AsyncClient(timeout=10.0) as client:
             resp = await client.post(
-                f"{self.GRAPH_URL}/{instagram_user_id}/messages",
+                f"{self.host_for(access_token)}/{instagram_user_id}/messages",
                 params={"access_token": access_token},
                 json=payload
             )

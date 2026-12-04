@@ -4,6 +4,7 @@ from sqlalchemy.orm import sessionmaker
 
 from app.database import Base
 from app.models.account import InstagramAccount
+from app.models.workspace import Workspace
 from app.models.media import Media
 from app.models.automation import Automation, Resource
 from app.models.execution import CommentEvent, AutomationExecution
@@ -18,8 +19,13 @@ def test_db():
     Session = sessionmaker(autocommit=False, autoflush=False, bind=engine)
     db = Session()
 
+    ws = Workspace(name="Test")
+    db.add(ws)
+    db.flush()
+
     # Seed test account
     account = InstagramAccount(
+        workspace_id=ws.id,
         instagram_user_id="1784140000000001",
         username="reelflow_test",
         encrypted_access_token=token_vault.encrypt("test_token"),
@@ -31,6 +37,7 @@ def test_db():
 
     # Seed test media (Reel)
     media = Media(
+        workspace_id=ws.id,
         instagram_account_id=account.id,
         media_id="reel_test_100",
         media_type="VIDEO",
@@ -43,6 +50,7 @@ def test_db():
 
     # Seed test automation
     auto = Automation(
+        workspace_id=ws.id,
         instagram_account_id=account.id,
         media_id="reel_test_100",
         name="Playbook Reel Auto",
