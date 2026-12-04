@@ -9,6 +9,7 @@ from app.models import Workspace
 from app.models.media import Media
 from app.models.automation import Automation
 from app.models.execution import CommentEvent, AutomationExecution, LinkClick
+from app.routers.simulator import TEST_COMMENT_PREFIX
 from app.schemas.analytics import OverviewMetrics, ActivityLogsResponse, ActivityLogItem
 
 router = APIRouter(prefix="/api/analytics", tags=["Analytics & Activity Logs"])
@@ -19,32 +20,20 @@ def get_overview_metrics(ws: Workspace = Depends(get_workspace), db: Session = D
     """
     Computes high-level KPI metrics for the dashboard overview.
     """
-    total_comments = db.query(CommentEvent).filter(CommentEvent.workspace_id == ws.id).count()
-    active_automations = db.query(Automation).filter(Automation.workspace_id == ws.id).filter(Automation.status == "ACTIVE").count()
+    # Simulator test runs show up in Activity but never inflate the creator's numbers
+    real = ~CommentEvent.comment_id.like(f"{TEST_COMMENT_PREFIX}%")
+    comments = db.query(CommentEvent).filter(CommentEvent.workspace_id == ws.id, real)
+    execs = db.query(AutomationExecution).join(CommentEvent).filter(AutomationExecution.workspace_id == ws.id, real)
+
+    total_comments = comments.count()
+    active_automations = db.query(Automation).filter(Automation.workspace_id == ws.id, Automation.status == "ACTIVE").count()
     total_reels = db.query(Media).filter(Media.workspace_id == ws.id).count()
-
-    total_executions = db.query(AutomationExecution).filter(AutomationExecution.workspace_id == ws.id).count()
-    matched_comments = db.query(AutomationExecution).filter(AutomationExecution.workspace_id == ws.id).filter(
-        AutomationExecution.status.in_(["SUCCESS", "PARTIAL"])
-    ).count()
-
-    public_replies = db.query(AutomationExecution).filter(AutomationExecution.workspace_id == ws.id).filter(
-        AutomationExecution.public_reply_sent == True
-    ).count()
-
-    dms_sent = db.query(AutomationExecution).filter(AutomationExecution.workspace_id == ws.id).filter(
-        AutomationExecution.dm_sent == True
-    ).count()
-
-    resources_delivered = db.query(AutomationExecution).filter(AutomationExecution.workspace_id == ws.id).filter(
-        AutomationExecution.resource_delivered == True
-    ).count()
-
+    matched_comments = execs.filter(AutomationExecution.status.in_(["SUCCESS", "PARTIAL"])).count()
+    public_replies = execs.filter(AutomationExecution.public_reply_sent == True).count()
+    dms_sent = execs.filter(AutomationExecution.dm_sent == True).count()
+    resources_delivered = execs.filter(AutomationExecution.resource_delivered == True).count()
+    failed_actions = execs.filter(AutomationExecution.status == "FAILED").count()
     link_clicks = db.query(LinkClick).filter(LinkClick.workspace_id == ws.id).count()
-
-    failed_actions = db.query(AutomationExecution).filter(AutomationExecution.workspace_id == ws.id).filter(
-        AutomationExecution.status == "FAILED"
-    ).count()
 
     match_rate = round((matched_comments / total_comments * 100), 1) if total_comments > 0 else 0.0
 

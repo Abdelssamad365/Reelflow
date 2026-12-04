@@ -107,8 +107,9 @@ def test_create_and_toggle_automation(client):
     metrics_res = client.get("/api/analytics/overview")
     assert metrics_res.status_code == 200
     metrics = metrics_res.json()
-    assert metrics["comments_received"] >= 1
-    assert metrics["comments_matched"] >= 1
+    # Simulator test runs never count toward the creator's numbers
+    assert metrics["comments_received"] == 0
+    assert metrics["comments_matched"] == 0
 
     # 6. Check activity logs
     activity_res = client.get("/api/analytics/activity")

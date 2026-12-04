@@ -1,335 +1,182 @@
-import React, { useState, useEffect } from 'react';
-import { CheckCircle2, X } from 'lucide-react';
-import type { Session } from '@supabase/supabase-js';
-import { Navbar } from './components/Navbar';
-import { Overview } from './components/Overview';
-import { ReelGallery } from './components/ReelGallery';
-import { AutomationsList } from './components/AutomationsList';
-import { ActivityLogs } from './components/ActivityLogs';
-import { AutomationBuilder } from './components/AutomationBuilder';
-import { SimulatorModal } from './components/SimulatorModal';
-import { AccountModal } from './components/AccountModal';
-import { AuthScreen } from './components/AuthScreen';
-import { api, getActiveWorkspaceId, setActiveWorkspaceId } from './services/api';
-import { supabase } from './services/supabase';
-import {
-  InstagramAccount,
-  MediaItem,
-  Automation,
-  OverviewMetrics,
-  ActivityLogItem,
-  Me
-} from './types';
+import { useEffect, useState } from 'react'
+import { NavLink, Outlet, Link } from 'react-router'
+import type { Session } from '@supabase/supabase-js'
+import { House, Clapperboard, Zap, MessagesSquare, Settings } from 'lucide-react'
+import { toast } from 'sonner'
+import { supabase } from '@/services/supabase'
+import { getActiveWorkspaceId, setActiveWorkspaceId } from '@/services/api'
+import { queryClient, useAccount, useMe } from '@/lib/queries'
+import { AuthScreen } from '@/components/AuthScreen'
+import { Avatar } from '@/components/Avatar'
+import { cn } from '@/lib/utils'
+
+const NAV = [
+  { to: '/', label: 'Home', icon: House, end: true },
+  { to: '/posts', label: 'Posts', icon: Clapperboard },
+  { to: '/automations', label: 'Automations', icon: Zap },
+  { to: '/activity', label: 'Activity', icon: MessagesSquare },
+  { to: '/settings', label: 'Settings', icon: Settings },
+]
 
 const OAUTH_ERRORS: Record<string, string> = {
   cancelled: 'Instagram connection was cancelled.',
-  expired: 'That connection link expired. Please try again.',
+  expired: 'That connection link expired. Try connecting again.',
   forbidden: "You don't have access to that workspace.",
-  exchange_failed: "Instagram didn't accept the connection. Please try again.",
-};
+  exchange_failed: "Instagram didn't accept the connection. Try connecting again.",
+}
 
-export const App: React.FC = () => {
-  const [session, setSession] = useState<Session | null | undefined>(undefined); // undefined = loading
-  const [me, setMe] = useState<Me | null>(null);
-  const [activeTab, setActiveTab] = useState('overview');
-  const [account, setAccount] = useState<InstagramAccount | null>(null);
-  const [media, setMedia] = useState<MediaItem[]>([]);
-  const [automations, setAutomations] = useState<Automation[]>([]);
-  const [metrics, setMetrics] = useState<OverviewMetrics | null>(null);
-  const [activityLogs, setActivityLogs] = useState<ActivityLogItem[]>([]);
-  const [isSyncing, setIsSyncing] = useState(false);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+function Wordmark() {
+  return (
+    <Link to="/" className="flex items-center gap-2 text-[17px] font-bold tracking-tight">
+      {/* Two overlapping bubbles: a comment, answered by a DM */}
+      <svg viewBox="0 0 28 24" className="h-5 w-6" aria-hidden="true">
+        <rect x="0" y="0" width="18" height="14" rx="7" className="fill-primary" />
+        <rect x="10" y="8" width="18" height="14" rx="7" className="fill-bubble stroke-background" strokeWidth="2" />
+      </svg>
+      ReelFlow
+    </Link>
+  )
+}
 
-  // Modal States
-  const [builderOpen, setBuilderOpen] = useState(false);
-  const [editingAutomation, setEditingAutomation] = useState<Automation | null>(null);
-  const [targetMediaForBuilder, setTargetMediaForBuilder] = useState<MediaItem | null>(null);
+export function AppShell() {
+  const [session, setSession] = useState<Session | null | undefined>(undefined) // undefined = loading
 
-  const [simulatorOpen, setSimulatorOpen] = useState(false);
-  const [simulatorTargetMediaId, setSimulatorTargetMediaId] = useState<string | undefined>(undefined);
-
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const openSettingsAtStep = () => setSettingsOpen(true);
-
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3500);
-  };
-
-  const loadData = async () => {
-    try {
-      const [acc, med, autos, met, acts] = await Promise.all([
-        api.getAccountStatus().catch(() => null),
-        api.listMedia().catch(() => []),
-        api.listAutomations().catch(() => []),
-        api.getOverviewMetrics().catch(() => null),
-        api.getActivityLogs({ limit: 50 }).catch(() => ({ items: [], total: 0 })),
-      ]);
-
-      setAccount(acc || null);
-      setMedia(med);
-      setAutomations(autos);
-      if (met) setMetrics(met);
-      setActivityLogs(acts.items);
-    } catch (err) {
-      console.error('Failed to load initial data:', err);
-    }
-  };
-
-  // Session: Supabase keeps it in storage and refreshes tokens itself.
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => setSession(data.session));
-    const { data } = supabase.auth.onAuthStateChange((_event, s) => setSession(s));
-    return () => data.subscription.unsubscribe();
-  }, []);
-
-  // On sign-in: load the user's workspaces, keep the last-used one if still a member.
-  const userId = session?.user.id;
-  useEffect(() => {
-    if (!userId) return;
-    api.getMe().then((profile) => {
-      setMe(profile);
-      const stored = getActiveWorkspaceId();
-      const ws = profile.workspaces.find((w) => w.id === stored) || profile.workspaces[0];
-      setActiveWorkspaceId(ws?.id || '');
-      loadData();
-    }).catch((err) => showToast(`Couldn't load your workspace: ${err.message}`));
-  }, [userId]);
+    supabase.auth.getSession().then(({ data }) => setSession(data.session))
+    const { data } = supabase.auth.onAuthStateChange((_event, s) => {
+      setSession(s)
+      if (!s) queryClient.clear()
+    })
+    return () => data.subscription.unsubscribe()
+  }, [])
 
   // Result of the Instagram OAuth redirect
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('connected')) showToast('Instagram account connected.');
-    const oauthError = params.get('oauth_error');
-    if (oauthError) showToast(OAUTH_ERRORS[oauthError] || oauthError);
-    if (params.has('connected') || oauthError) window.history.replaceState({}, '', window.location.pathname);
-  }, []);
+    const params = new URLSearchParams(window.location.search)
+    const error = params.get('oauth_error')
+    if (params.get('connected')) toast.success('Instagram connected.')
+    if (error) toast.error(OAUTH_ERRORS[error] || error)
+    if (params.has('connected') || error) window.history.replaceState({}, '', window.location.pathname)
+  }, [])
 
-  const handleSignOut = async () => {
-    // Revoke server-side; if Supabase is unreachable, still forget the session on this device.
-    const { error } = await supabase.auth.signOut();
-    if (error) await supabase.auth.signOut({ scope: 'local' });
-    setActiveWorkspaceId('');
-    setMe(null);
-    setAccount(null);
-    setMedia([]);
-    setAutomations([]);
-    setMetrics(null);
-    setActivityLogs([]);
-  };
+  if (session === undefined) return null
+  if (!session) return <AuthScreen />
+  return <SignedIn />
+}
 
-  const handleSyncMedia = async () => {
-    setIsSyncing(true);
-    try {
-      const synced = await api.syncMedia();
-      setMedia(synced);
-      showToast('Media library synchronized with Meta Graph API.');
-      loadData();
-    } catch (err: any) {
-      showToast(`Sync failed: ${err.message}`);
-    } finally {
-      setIsSyncing(false);
-    }
-  };
+function SignedIn() {
+  const me = useMe(true)
 
-  const handleConfigureFromReel = (m: MediaItem) => {
-    const existingAuto = automations.find((a) => a.media_id === m.media_id);
-    if (existingAuto) {
-      setEditingAutomation(existingAuto);
-      setTargetMediaForBuilder(m);
-    } else {
-      setEditingAutomation(null);
-      setTargetMediaForBuilder(m);
-    }
-    setBuilderOpen(true);
-  };
+  // Keep the last-used workspace if the user is still a member, else take the first.
+  // Stored, not held in state: the API client reads it for every request.
+  const stored = getActiveWorkspaceId()
+  const workspace = me.data && (me.data.workspaces.find((w) => w.id === stored) || me.data.workspaces[0])
+  if (workspace && workspace.id !== stored) setActiveWorkspaceId(workspace.id)
 
-  const handleSaveAutomation = async (data: Partial<Automation>) => {
-    try {
-      if (editingAutomation) {
-        await api.updateAutomation(editingAutomation.id, data);
-        showToast('Automation rule updated.');
-      } else {
-        await api.createAutomation(data);
-        showToast('Automation rule deployed and active.');
-      }
-      setBuilderOpen(false);
-      setEditingAutomation(null);
-      setTargetMediaForBuilder(null);
-      loadData();
-    } catch (err: any) {
-      alert(`Save failed: ${err.message}`);
-    }
-  };
-
-  const handleToggleAutomation = async (id: string) => {
-    try {
-      const updated = await api.toggleAutomation(id);
-      showToast(`Rule status changed to ${updated.status}.`);
-      loadData();
-    } catch (err: any) {
-      showToast(`Toggle failed: ${err.message}`);
-    }
-  };
-
-  const handleDeleteAutomation = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this automation rule?')) return;
-    try {
-      await api.deleteAutomation(id);
-      showToast('Automation rule deleted.');
-      loadData();
-    } catch (err: any) {
-      showToast(`Delete failed: ${err.message}`);
-    }
-  };
-
-  const handleOpenSimulator = (mediaId?: string) => {
-    setSimulatorTargetMediaId(mediaId);
-    setSimulatorOpen(true);
-  };
-
-  if (session === undefined) return null;
-  if (!session) return <AuthScreen />;
+  if (me.isError) {
+    return (
+      <div className="grid min-h-dvh place-items-center p-6 text-center">
+        <div>
+          <p className="font-medium">Couldn't load your workspace.</p>
+          <p className="mt-1 text-sm text-muted-foreground">{me.error.message}</p>
+        </div>
+      </div>
+    )
+  }
+  if (!workspace) return null
 
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
-      {/* Executive Floating Toast Notification */}
-      {toastMessage && (
-        <div
-          className="animate-fade-in"
-          style={{
-            position: 'fixed',
-            bottom: 24,
-            right: 24,
-            zIndex: 9999,
-            padding: '11px 16px',
-            borderRadius: 10,
-            background: '#18181c',
-            border: '1px solid var(--border-strong)',
-            boxShadow: 'var(--shadow-md)',
-            color: 'var(--text-primary)',
-            fontSize: '0.8125rem',
-            fontWeight: 500,
-            display: 'flex',
-            alignItems: 'center',
-            gap: 10
-          }}
-        >
-          <CheckCircle2 size={16} color="var(--status-success-text)" />
-          <span>{toastMessage}</span>
-          <button
-            onClick={() => setToastMessage(null)}
-            style={{
-              background: 'transparent',
-              border: 'none',
-              color: 'var(--text-tertiary)',
-              cursor: 'pointer',
-              display: 'flex',
-              marginLeft: 4
-            }}
-          >
-            <X size={14} />
-          </button>
-        </div>
-      )}
-
-      {/* Top Navigation Bar */}
-      <Navbar
-        activeTab={activeTab}
-        setActiveTab={setActiveTab}
-        account={account}
-        onSyncMedia={handleSyncMedia}
-        isSyncing={isSyncing}
-        onOpenSimulator={handleOpenSimulator}
-        onOpenSettings={() => openSettingsAtStep()}
-        userEmail={me?.email}
-        onSignOut={handleSignOut}
-      />
-
-      {/* Main Workspace Area */}
-      <main style={{ maxWidth: 1380, width: '100%', margin: '0 auto', padding: '28px 24px 48px', flex: 1 }}>
-        {activeTab === 'overview' && (
-          <Overview
-            metrics={metrics}
-            account={account}
-            recentActivity={activityLogs}
-            onNavigate={setActiveTab}
-            onOpenSimulator={() => handleOpenSimulator()}
-            onOpenSettings={() => openSettingsAtStep()}
-          />
-        )}
-
-        {activeTab === 'reels' && (
-          <ReelGallery
-            media={media}
-            account={account}
-            onConfigureAutomation={handleConfigureFromReel}
-            onOpenSimulator={handleOpenSimulator}
-            onOpenSettings={() => openSettingsAtStep()}
-          />
-        )}
-
-        {activeTab === 'automations' && (
-          <AutomationsList
-            automations={automations}
-            media={media}
-            account={account}
-            onOpenSettings={() => openSettingsAtStep()}
-            onEdit={(auto) => {
-              setEditingAutomation(auto);
-              const m = media.find((item) => item.media_id === auto.media_id) || null;
-              setTargetMediaForBuilder(m);
-              setBuilderOpen(true);
-            }}
-            onToggleStatus={handleToggleAutomation}
-            onDelete={handleDeleteAutomation}
-            onCreateNew={() => {
-              setEditingAutomation(null);
-              setTargetMediaForBuilder(null);
-              setBuilderOpen(true);
-            }}
-            onOpenSimulator={handleOpenSimulator}
-          />
-        )}
-
-        {activeTab === 'activity' && (
-          <ActivityLogs logs={activityLogs} onRefresh={loadData} />
-        )}
+    <div className="min-h-dvh lg:grid lg:grid-cols-[15rem_1fr]">
+      <Sidebar />
+      <MobileTopBar />
+      <main className="mx-auto w-full max-w-6xl px-4 pb-28 pt-6 sm:px-6 lg:px-10 lg:pb-12 lg:pt-10">
+        <Outlet />
       </main>
-
-      {/* Modals */}
-      {builderOpen && (
-        <AutomationBuilder
-          initialData={editingAutomation}
-          targetMedia={targetMediaForBuilder}
-          allMedia={media}
-          onSave={handleSaveAutomation}
-          onClose={() => {
-            setBuilderOpen(false);
-            setEditingAutomation(null);
-            setTargetMediaForBuilder(null);
-          }}
-        />
-      )}
-
-      {simulatorOpen && (
-        <SimulatorModal
-          media={media}
-          defaultMediaId={simulatorTargetMediaId}
-          onClose={() => setSimulatorOpen(false)}
-          onExecutionCompleted={loadData}
-        />
-      )}
-
-      {settingsOpen && (
-        <AccountModal
-          account={account}
-          onClose={() => setSettingsOpen(false)}
-          onAccountUpdated={loadData}
-        />
-      )}
+      <MobileTabBar />
     </div>
-  );
-};
+  )
+}
 
-export default App;
+function AccountChip({ compact = false }: { compact?: boolean }) {
+  const { data: account } = useAccount()
+  return (
+    <Link
+      to="/settings"
+      className="flex items-center gap-2.5 rounded-control p-2 text-sm hover:bg-muted"
+      aria-label={account ? `Instagram account @${account.username}` : 'Connect Instagram'}
+    >
+      <Avatar src={account?.profile_picture_url} name={account?.username} size={compact ? 28 : 32} />
+      {!compact && (
+        <span className="min-w-0">
+          <span className="block truncate font-medium">{account ? `@${account.username}` : 'No account yet'}</span>
+          <span className="block text-xs text-muted-foreground">
+            {account ? (account.connection_status === 'CONNECTED' ? 'Connected' : 'Reconnect needed') : 'Connect Instagram'}
+          </span>
+        </span>
+      )}
+    </Link>
+  )
+}
+
+function Sidebar() {
+  return (
+    <aside className="sticky top-0 hidden h-dvh flex-col border-r bg-card px-3 py-5 lg:flex">
+      <div className="px-2">
+        <Wordmark />
+      </div>
+      <nav className="mt-8 flex flex-col gap-0.5" aria-label="Main">
+        {NAV.map(({ to, label, icon: Icon, end }) => (
+          <NavLink
+            key={to}
+            to={to}
+            end={end}
+            className={({ isActive }) =>
+              cn(
+                'flex items-center gap-3 rounded-control px-2.5 py-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground',
+                isActive && 'bg-muted text-foreground',
+              )
+            }
+          >
+            <Icon className="size-[18px]" />
+            {label}
+          </NavLink>
+        ))}
+      </nav>
+      <div className="mt-auto border-t pt-3">
+        <AccountChip />
+      </div>
+    </aside>
+  )
+}
+
+function MobileTopBar() {
+  return (
+    <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b bg-card/90 px-4 backdrop-blur lg:hidden">
+      <Wordmark />
+      <AccountChip compact />
+    </header>
+  )
+}
+
+function MobileTabBar() {
+  return (
+    <nav
+      aria-label="Main"
+      className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t bg-card pb-[env(safe-area-inset-bottom)] lg:hidden"
+    >
+      {NAV.map(({ to, label, icon: Icon, end }) => (
+        <NavLink
+          key={to}
+          to={to}
+          end={end}
+          className={({ isActive }) =>
+            cn('flex flex-col items-center gap-1 py-2 text-[11px] font-medium text-muted-foreground', isActive && 'text-primary')
+          }
+        >
+          <Icon className="size-5" />
+          {label}
+        </NavLink>
+      ))}
+    </nav>
+  )
+}

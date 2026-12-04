@@ -47,7 +47,7 @@ async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
     } catch {
       // ignore
     }
-    throw new Error(errorMsg);
+    throw Object.assign(new Error(errorMsg), { status: res.status });
   }
 
   return res.json();

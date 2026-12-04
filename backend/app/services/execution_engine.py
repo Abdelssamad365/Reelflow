@@ -10,7 +10,7 @@ from app.config import settings
 from app.models.account import InstagramAccount
 from app.models.automation import Automation, Resource
 from app.models.execution import CommentEvent, AutomationExecution
-from app.services.meta_client import meta_client
+from app.services.meta_client import meta_client, MetaApiClient
 from app.services.token_vault import token_vault
 from app.services.rule_evaluator import rule_evaluator
 from app.services.follower_policy import follower_policy_handler
@@ -78,12 +78,15 @@ class ExecutionEngine:
         comment_id: str,
         commenter_id: str,
         comment_text: str,
-        commenter_username: Optional[str] = None
+        commenter_username: Optional[str] = None,
+        client: Optional[MetaApiClient] = None,
     ) -> Dict[str, Any]:
         """
         Main execution pipeline for incoming comments.
         Guarantees idempotency via CommentEvent unique lookup.
+        `client` overrides the Meta API client (the simulator passes a dry-run one).
         """
+        client = client or meta_client
         # Step 1: Idempotency & Deduplication Check
         existing_event = db.query(CommentEvent).filter(
             CommentEvent.instagram_account_id == instagram_account_id,
@@ -198,7 +201,7 @@ class ExecutionEngine:
             reply_message = random.choice(templates).replace("{{commenter_name}}", commenter_username or "friend")
 
             try:
-                public_res = await meta_client.post_public_reply(
+                public_res = await client.post_public_reply(
                     comment_id=comment_id,
                     message=reply_message,
                     access_token=decrypted_token
@@ -239,7 +242,7 @@ class ExecutionEngine:
 
             try:
                 try:
-                    dm_res = await meta_client.send_dm(
+                    dm_res = await client.send_dm(
                         instagram_user_id=account.instagram_user_id,
                         access_token=decrypted_token,
                         recipient=recipient,
@@ -252,7 +255,7 @@ class ExecutionEngine:
                         raise
                     # ponytail: Meta documents private replies as text; if the button template
                     # is rejected, resend once with the links inline.
-                    dm_res = await meta_client.send_dm(
+                    dm_res = await client.send_dm(
                         instagram_user_id=account.instagram_user_id,
                         access_token=decrypted_token,
                         recipient=recipient,
@@ -302,6 +305,7 @@ class ExecutionEngine:
         account: InstagramAccount,
         execution_id: str,
         recipient_igsid: str,
+        client: Optional[MetaApiClient] = None,
     ) -> Dict[str, Any]:
         """
         Second step of the follower gate: the commenter tapped "I've followed".
@@ -309,6 +313,7 @@ class ExecutionEngine:
         """
         # ponytail: the execution UUID in the payload is the capability — only the DM's
         # recipient ever sees the button. No sender==commenter check (ID formats differ by login type).
+        client = client or meta_client
         execution = db.query(AutomationExecution).filter(AutomationExecution.id == execution_id).first()
         if not execution or execution.automation.instagram_account_id != account.id:
             return {"status": "IGNORED", "reason": "Unknown execution"}
@@ -322,7 +327,7 @@ class ExecutionEngine:
         )
 
         try:
-            await meta_client.send_dm(
+            await client.send_dm(
                 instagram_user_id=account.instagram_user_id,
                 access_token=token_vault.decrypt(account.encrypted_access_token),
                 recipient={"id": recipient_igsid},
