@@ -1,7 +1,7 @@
 """multitenant: workspaces, users, memberships, jobs; workspace_id on tenant tables
 
-Existing single-user data is moved into one "My workspace" with no members.
-The user whose email matches OWNER_EMAIL claims it on first login (see app/auth.py).
+Existing single-user data is moved into one "My workspace" with no members. Nobody is
+attached to it automatically; to keep that data, add a membership row for its owner by hand.
 
 Revision ID: 0002
 Revises: 0001

@@ -8,7 +8,14 @@ class NotProfessionalAccount(ValueError):
     """The account isn't an Instagram Business/Creator account; the message is shown to the user."""
 
 
+class WebhookSubscriptionError(ValueError):
+    """Meta refused to send an account's events to us; the message is shown to the user."""
+
+
 PROFESSIONAL_TYPES = {"BUSINESS", "MEDIA_CREATOR", "CREATOR"}
+# Events each connected account must send us: comments trigger automations, messages carry
+# email answers / DM keywords / story mentions, postbacks carry button taps.
+WEBHOOK_FIELDS = "comments,messages,messaging_postbacks"
 
 
 def ensure_professional(account_type: Optional[str], username: Optional[str] = None) -> None:
@@ -195,6 +202,28 @@ class MetaApiClient:
             "name": me.get("name"),
             "profile_picture_url": me.get("profile_picture_url"),
         }
+
+    async def subscribe_webhooks(self, instagram_user_id: str, access_token: str) -> None:
+        """
+        Ask Meta to send this account's comments and DMs to our webhook. Required per account:
+        the app-level webhook setup alone delivers nothing for accounts that haven't subscribed.
+        Instagram-login tokens subscribe the account itself; Facebook Page tokens subscribe the Page.
+        """
+        if self.mock_mode:
+            return
+        if access_token.startswith("IG"):
+            url = f"{self.IG_GRAPH_URL}/{instagram_user_id}/subscribed_apps"
+        else:
+            url = f"{self.GRAPH_URL}/me/subscribed_apps"  # /me is the Page for a Page token
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            resp = await client.post(url, params={"subscribed_fields": WEBHOOK_FIELDS, "access_token": access_token})
+        body = resp.json() if resp.headers.get("content-type", "").startswith("application/json") else {}
+        if not resp.is_success or not body.get("success"):
+            detail = (body.get("error") or {}).get("message") or f"HTTP {resp.status_code}"
+            raise WebhookSubscriptionError(
+                f"Instagram didn't allow ReelFlow to receive this account's comments and messages ({detail}). "
+                "Reconnect and approve all requested permissions."
+            )
 
     async def refresh_instagram_token(self, access_token: str) -> Dict[str, Any]:
         """Extends a long-lived Instagram-login token for another 60 days."""

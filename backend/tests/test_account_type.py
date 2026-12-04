@@ -83,3 +83,48 @@ def test_connect_routes_explain_personal_accounts(monkeypatch):
     callback = urlsplit(client.get("/api/auth/oauth-url").json()["oauth_url"])
     res = client.get(callback.path, params={k: v[0] for k, v in parse_qs(callback.query).items()})
     assert res.headers["location"].endswith("oauth_error=personal_account")
+
+
+@pytest.mark.asyncio
+async def test_webhook_subscription_hits_the_right_endpoint(monkeypatch):
+    calls = []
+
+    def handler(request: httpx.Request):
+        calls.append((request.method, request.url.host, request.url.path, request.url.params.get("subscribed_fields")))
+        return httpx.Response(200, json={"success": True})
+
+    real = httpx.AsyncClient
+    monkeypatch.setattr(mc.httpx, "AsyncClient", lambda **kw: real(transport=httpx.MockTransport(handler), **kw))
+    client = MetaApiClient(mock_mode=False)
+    await client.subscribe_webhooks("178414", "IGtoken")   # Instagram login: the account itself
+    await client.subscribe_webhooks("178999", "EAApage")   # Facebook login: the Page behind the token
+    assert calls[0][:3] == ("POST", "graph.instagram.com", "/v21.0/178414/subscribed_apps")
+    assert calls[1][:3] == ("POST", "graph.facebook.com", "/v20.0/me/subscribed_apps")
+    assert all(c[3] == "comments,messages,messaging_postbacks" for c in calls)
+
+
+@pytest.mark.asyncio
+async def test_webhook_subscription_refusal_is_reported(monkeypatch):
+    real = httpx.AsyncClient
+    refuse = lambda request: httpx.Response(400, json={"error": {"message": "Missing permission"}})
+    monkeypatch.setattr(mc.httpx, "AsyncClient", lambda **kw: real(transport=httpx.MockTransport(refuse), **kw))
+    with pytest.raises(mc.WebhookSubscriptionError, match="Missing permission"):
+        await MetaApiClient(mock_mode=False).subscribe_webhooks("178414", "IGtoken")
+
+
+def test_account_is_not_saved_when_meta_refuses_the_subscription(monkeypatch):
+    async def refuse(*args, **kwargs):
+        raise mc.WebhookSubscriptionError("Instagram didn't allow ReelFlow to receive ... (Missing permission)")
+
+    monkeypatch.setattr(mc.meta_client, "subscribe_webhooks", refuse)
+    client = TestClient(fastapi_app, headers=auth_headers(), follow_redirects=False)
+
+    res = client.post("/api/auth/connect", json={"access_token": "IGtoken"})
+    assert res.status_code == 502 and "Missing permission" in res.json()["detail"]
+
+    callback = urlsplit(client.get("/api/auth/oauth-url").json()["oauth_url"])
+    res = client.get(callback.path, params={k: v[0] for k, v in parse_qs(callback.query).items()})
+    assert res.headers["location"].endswith("oauth_error=subscribe_failed")
+
+    monkeypatch.setattr(mc.settings, "MOCK_META_API", False)  # no auto-connected demo account
+    assert client.get("/api/auth/status").status_code == 404

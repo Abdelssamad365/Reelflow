@@ -125,7 +125,6 @@ Database migrations run automatically on startup (`alembic upgrade head` does th
 | `SECRET_KEY` | Signs the Instagram OAuth `state` | **Required**, no default |
 | `NEON_AUTH_BASE_URL` | Neon Auth URL (`neon neon-auth status`); token issuer/audience come from it | Required |
 | `NEON_AUTH_JWKS_URL` | Neon Auth JWKS; access tokens (EdDSA) are verified against it | Required |
-| `OWNER_EMAIL` | Claims the pre-multi-tenant data on first sign-in | empty |
 | `INSTAGRAM_APP_ID` / `INSTAGRAM_APP_SECRET` | Instagram Business Login app | fall back to `META_APP_*` |
 | `META_REDIRECT_URI` | OAuth callback: `https://<backend>/api/auth/meta/callback` | localhost |
 | `FRONTEND_URL` | Where users land after connecting Instagram | `http://localhost:5173` |

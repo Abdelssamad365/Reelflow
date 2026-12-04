@@ -84,23 +84,23 @@ def test_instagram_oauth_flow_connects_to_the_right_workspace():
     assert "oauth_error=expired" in res.headers["location"]
 
 
-def test_owner_claims_migrated_workspace_and_throttle_defers_jobs(monkeypatch):
+def test_new_users_never_join_an_unowned_workspace_and_throttle_defers_jobs(monkeypatch):
     from app.config import settings
     from app.database import SessionLocal
     from app.models import Workspace, Job
 
     db = SessionLocal()
-    legacy = Workspace(name="My workspace")  # what migration 0002 creates for pre-existing data
-    db.add(legacy)
+    unowned = Workspace(name="My workspace")  # what migration 0002 creates for pre-multi-tenant data
+    db.add(unowned)
     db.commit()
-    legacy_id = legacy.id
 
-    monkeypatch.setattr(settings, "OWNER_EMAIL", "Owner@Example.com")
+    # Whatever their email, every new user gets a fresh workspace of their own
     owner = TestClient(fastapi_app, headers=auth_headers(email="owner@example.com"))
-    assert owner.get("/api/me").json()["workspaces"][0]["id"] == legacy_id
-    # Nobody else can claim it afterwards
-    other = TestClient(fastapi_app, headers=auth_headers(email="owner2@example.com"))
-    assert other.get("/api/me").json()["workspaces"][0]["id"] != legacy_id
+    other = TestClient(fastapi_app, headers=auth_headers(email="someone@example.com"))
+    owner_ws = owner.get("/api/me").json()["workspaces"]
+    other_ws = other.get("/api/me").json()["workspaces"]
+    assert len(owner_ws) == len(other_ws) == 1
+    assert unowned.id not in {owner_ws[0]["id"], other_ws[0]["id"]} and owner_ws[0]["id"] != other_ws[0]["id"]
 
     # Over the hourly DM limit, comment jobs wait instead of running
     account = owner.get("/api/auth/status").json()

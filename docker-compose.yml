@@ -16,7 +16,6 @@ services:
       - SECRET_KEY=${SECRET_KEY:?Set SECRET_KEY (see backend/.env.example)}
       - NEON_AUTH_BASE_URL=${NEON_AUTH_BASE_URL:?Set NEON_AUTH_BASE_URL (neon neon-auth status)}
       - NEON_AUTH_JWKS_URL=${NEON_AUTH_JWKS_URL:?Set NEON_AUTH_JWKS_URL (neon neon-auth status)}
-      - OWNER_EMAIL=${OWNER_EMAIL:-}
       - INSTAGRAM_APP_ID=${INSTAGRAM_APP_ID:-}
       - INSTAGRAM_APP_SECRET=${INSTAGRAM_APP_SECRET:-}
       - FRONTEND_URL=${FRONTEND_URL:-http://localhost:5173}

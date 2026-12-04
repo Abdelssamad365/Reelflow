@@ -40,8 +40,6 @@ class Settings(BaseSettings):
     # Tests only: lets the suite sign HS256 tokens. Never set in production.
     AUTH_TEST_JWT_SECRET: str = ""
 
-    # The user with this email claims the pre-multi-tenant data on first login
-    OWNER_EMAIL: str = ""
 
     # Webhook worker: runs inside the API process unless disabled (then run `python -m app.worker`)
     RUN_WORKER_IN_PROCESS: bool = True

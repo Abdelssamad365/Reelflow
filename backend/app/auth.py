@@ -52,12 +52,7 @@ def verify_access_token(token: str) -> dict:
 
 
 def _bootstrap_workspace(db: Session, user: User) -> None:
-    """First login: the owner claims the migrated legacy workspace; everyone else gets a fresh one."""
-    if settings.OWNER_EMAIL and user.email and user.email.lower() == settings.OWNER_EMAIL.strip().lower():
-        orphan = db.query(Workspace).filter(~Workspace.memberships.any()).order_by(Workspace.created_at).first()
-        if orphan:
-            db.add(Membership(user_id=user.id, workspace_id=orphan.id, role="owner"))
-            return
+    """First login: every user gets their own new workspace."""
     name = f"{(user.email or 'My').split('@')[0]}'s workspace"
     ws = Workspace(name=name)
     db.add(ws)
