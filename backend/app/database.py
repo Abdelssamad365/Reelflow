@@ -2,10 +2,12 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import declarative_base, sessionmaker
 from app.config import settings
 
-# Ensure postgres:// is normalized to postgresql:// for SQLAlchemy compatibility
+# Plain postgres:// or postgresql:// makes SQLAlchemy look for psycopg2, which isn't installed;
+# point it at psycopg 3 (requirements.txt). Explicit drivers (postgresql+...://) are left alone.
 db_url = settings.DATABASE_URL
-if db_url.startswith("postgres://"):
-    db_url = db_url.replace("postgres://", "postgresql://", 1)
+for prefix in ("postgres://", "postgresql://"):
+    if db_url.startswith(prefix):
+        db_url = "postgresql+psycopg://" + db_url[len(prefix):]
 
 # SQLite specific connect_args
 connect_args = {}
