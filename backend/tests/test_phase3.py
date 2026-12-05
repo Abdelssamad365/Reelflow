@@ -171,3 +171,17 @@ def test_contacts_are_scoped_and_exportable():
     assert bob.get("/api/contacts").json()["total"] == 0
     csv_text = alice.get("/api/contacts/export").text
     assert csv_text.splitlines()[0].startswith("instagram_username,email") and "fan" in csv_text
+
+
+@pytest.mark.asyncio
+async def test_email_found_inside_a_sentence_and_question_stops_after_three_misses(db):
+    automation(db, collect_email=True, exclude_duplicate_commenters=False)
+    await comment(db)
+    ok = await execution_engine.process_message(db, account(db), "fan_1", "m1", "sure! it's Maya.Fan@Example.com thanks")
+    assert ok["status"] == "EMAIL_CAPTURED" and db.query(Contact).one().email == "maya.fan@example.com"
+
+    automation(db, name="B", collect_email=True, keywords=["promo"], exclude_duplicate_commenters=False)
+    await comment(db, "promo", cid="c2", who="fan_2")
+    statuses = [(await execution_engine.process_message(db, account(db), "fan_2", f"x{i}", "what?"))["status"] for i in range(4)]
+    assert statuses[:3] == ["INVALID_EMAIL", "INVALID_EMAIL", "EMAIL_GAVE_UP"]
+    assert statuses[3] in ("NO_RULE_MATCHED", "RULE_NOT_MET")  # no longer treated as an email answer

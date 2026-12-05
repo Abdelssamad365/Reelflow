@@ -51,6 +51,15 @@ def verify_access_token(token: str) -> dict:
         raise HTTPException(status_code=401, detail="Invalid or expired session")
 
 
+def signup_allowed(email: Optional[str]) -> bool:
+    """Invite-only mode: SIGNUP_ALLOWED_EMAILS lists emails and/or @domains. Empty = open sign-up."""
+    allowed = {e.strip().lower() for e in settings.SIGNUP_ALLOWED_EMAILS.split(",") if e.strip()}
+    if not allowed:
+        return True
+    email = (email or "").strip().lower()
+    return bool(email) and (email in allowed or "@" + email.split("@")[-1] in allowed)
+
+
 def _bootstrap_workspace(db: Session, user: User) -> None:
     """First login: every user gets their own new workspace."""
     name = f"{(user.email or 'My').split('@')[0]}'s workspace"
@@ -70,6 +79,8 @@ def get_current_user(
 
     user = db.query(User).filter(User.id == claims["sub"]).first()
     if not user:
+        if not signup_allowed(claims.get("email")):
+            raise HTTPException(status_code=403, detail="ReelFlow is invite-only right now. Ask for an invite to get access.")
         user = User(id=claims["sub"], email=claims.get("email"))
         db.add(user)
         db.flush()

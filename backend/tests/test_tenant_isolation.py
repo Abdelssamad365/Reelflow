@@ -113,3 +113,19 @@ def test_new_users_never_join_an_unowned_workspace_and_throttle_defers_jobs(monk
     db.refresh(job)
     assert job.status == "PENDING" and job.attempts == 0 and job.run_at > worker.now()
     db.close()
+
+
+def test_invite_only_signup(monkeypatch):
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "SIGNUP_ALLOWED_EMAILS", "friend@example.com, @mybrand.co")
+    existing = auth_headers(email="early@example.com")
+    monkeypatch.setattr(settings, "SIGNUP_ALLOWED_EMAILS", "")
+    assert TestClient(fastapi_app, headers=existing).get("/api/me").status_code == 200  # signed up while open
+
+    monkeypatch.setattr(settings, "SIGNUP_ALLOWED_EMAILS", "friend@example.com, @mybrand.co")
+    assert TestClient(fastapi_app, headers=auth_headers(email="Friend@Example.com")).get("/api/me").status_code == 200
+    assert TestClient(fastapi_app, headers=auth_headers(email="anna@mybrand.co")).get("/api/me").status_code == 200
+    blocked = TestClient(fastapi_app, headers=auth_headers(email="stranger@gmail.com")).get("/api/me")
+    assert blocked.status_code == 403 and "invite-only" in blocked.json()["detail"]
+    assert TestClient(fastapi_app, headers=existing).get("/api/me").status_code == 200  # never locked out

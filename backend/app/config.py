@@ -37,6 +37,9 @@ class Settings(BaseSettings):
     # `neon neon-auth status` shows them. Tokens are EdDSA JWTs verified against the JWKS.
     NEON_AUTH_BASE_URL: str = ""
     NEON_AUTH_JWKS_URL: str = ""
+    # Invite-only beta: comma-separated emails and/or @domains allowed to create a workspace.
+    # Empty = anyone can sign up. People who already have a workspace are never locked out.
+    SIGNUP_ALLOWED_EMAILS: str = ""
     # Tests only: lets the suite sign HS256 tokens. Never set in production.
     AUTH_TEST_JWT_SECRET: str = ""
 

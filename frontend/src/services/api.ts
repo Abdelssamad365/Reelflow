@@ -12,7 +12,7 @@ import {
 } from '../types';
 import { getAccessToken } from './auth';
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api';
+export const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api';
 const WORKSPACE_STORAGE_KEY = 'reelflow_workspace_id';
 
 export function getActiveWorkspaceId(): string {

@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import { Link } from 'react-router'
 import { ChevronDown, ChevronRight, LogOut } from 'lucide-react'
 import { toast } from 'sonner'
 import { signOut as authSignOut } from '@/services/auth'
@@ -9,6 +10,7 @@ import { Input } from '@/components/ui/input'
 import { Card, PageHeader, Skeleton } from '@/components/ui/misc'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { Avatar } from '@/components/Avatar'
+import { daysUntil } from '@/lib/format'
 import { ConnectInstagramButton } from '@/components/ConnectInstagram'
 
 export function SettingsPage() {
@@ -20,9 +22,7 @@ export function SettingsPage() {
   const [showAdvanced, setShowAdvanced] = useState(false)
   const [token, setToken] = useState('')
 
-  const daysLeft = account.data?.token_expires_at
-    ? Math.max(0, Math.floor((new Date(account.data.token_expires_at + (account.data.token_expires_at.endsWith('Z') ? '' : 'Z')).getTime() - Date.now()) / 86_400_000))
-    : null
+  const daysLeft = account.data?.token_expires_at ? daysUntil(account.data.token_expires_at) : null
 
   const signOut = async () => {
     setActiveWorkspaceId('')
@@ -104,6 +104,11 @@ export function SettingsPage() {
             </div>
             <Button variant="outline" onClick={signOut}><LogOut /> Sign out</Button>
           </Card>
+          <p className="mt-4 flex gap-4 text-sm text-muted-foreground">
+            <Link to="/privacy" className="hover:text-foreground">Privacy</Link>
+            <Link to="/terms" className="hover:text-foreground">Terms</Link>
+            <Link to="/data-deletion" className="hover:text-foreground">Delete your data</Link>
+          </p>
         </section>
       </div>
 

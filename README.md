@@ -128,6 +128,7 @@ Database migrations run automatically on startup (`alembic upgrade head` does th
 | `INSTAGRAM_APP_ID` / `INSTAGRAM_APP_SECRET` | Instagram Business Login app | fall back to `META_APP_*` |
 | `META_REDIRECT_URI` | OAuth callback: `https://<backend>/api/auth/meta/callback` | localhost |
 | `FRONTEND_URL` | Where users land after connecting Instagram | `http://localhost:5173` |
+| `SIGNUP_ALLOWED_EMAILS` | Invite-only beta: comma-separated emails / `@domains` allowed to sign up (empty = open) | empty |
 | `RUN_WORKER_IN_PROCESS` | Process webhook jobs inside the API; set `false` and run `python -m app.worker` to scale | `true` |
 | `DM_HOURLY_LIMIT` | Per-account automated DMs per hour before jobs wait | `190` |
 | `PUBLIC_BASE_URL` | Public backend URL, enables click-tracked links in DMs | empty (no tracking) |
@@ -138,6 +139,17 @@ Database migrations run automatically on startup (`alembic upgrade head` does th
 | `MOCK_META_API` | Offline simulation mode toggle | `true` (dev) / `false` (prod) |
 
 ---
+
+## 📜 Meta App Review URLs
+
+The frontend serves the public pages Meta asks for: `/privacy`, `/terms` and `/data-deletion`
+(set `VITE_SUPPORT_EMAIL` for the contact address). In the Meta dashboard
+(Instagram → API setup with Instagram business login → Business login settings), set:
+
+- Deauthorize callback URL: `https://<backend>/api/meta/deauthorize`
+- Data deletion request URL: `https://<backend>/api/meta/data-deletion`
+
+Both verify Meta's `signed_request` with your app secret and delete the account's data.
 
 ## 🌐 Meta Webhook Integration (Production)
 

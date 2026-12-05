@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.auth import get_workspace
+from app.ratelimit import per_user
 from app.database import get_db
 from app.models import Workspace
 from app.models.account import workspace_account
@@ -79,7 +80,7 @@ async def list_media(
     return results
 
 
-@router.post("/sync", response_model=List[MediaResponse])
+@router.post("/sync", response_model=List[MediaResponse], dependencies=[Depends(per_user("media-sync", 6))])
 async def sync_media(ws: Workspace = Depends(get_workspace), db: Session = Depends(get_db)):
     """
     Fetches the latest media and Reels from Instagram Graph API.

@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react'
 import { NavLink, Outlet, Link } from 'react-router'
 import { House, Clapperboard, Zap, MessagesSquare, Users, Settings } from 'lucide-react'
 import { toast } from 'sonner'
-import { authClient } from '@/services/auth'
+import { authClient, signOut } from '@/services/auth'
 import { getActiveWorkspaceId, setActiveWorkspaceId } from '@/services/api'
 import { queryClient, useAccount, useMe } from '@/lib/queries'
 import { AuthScreen } from '@/components/AuthScreen'
+import { LoadingScreen } from '@/components/LoadingScreen'
 import { Avatar } from '@/components/Avatar'
 import { cn } from '@/lib/utils'
 
@@ -67,7 +68,7 @@ export function AppShell() {
     if (params.has('connected') || error) window.history.replaceState({}, '', window.location.pathname)
   }, [])
 
-  if (userId === undefined) return null
+  if (userId === undefined) return <LoadingScreen />
   if (!userId) return <AuthScreen />
   return <SignedIn key={userId} />
 }
@@ -82,16 +83,11 @@ function SignedIn() {
   if (workspace && workspace.id !== stored) setActiveWorkspaceId(workspace.id)
 
   if (me.isError) {
-    return (
-      <div className="grid min-h-dvh place-items-center p-6 text-center">
-        <div>
-          <p className="font-medium">Couldn't load your workspace.</p>
-          <p className="mt-1 text-sm text-muted-foreground">{me.error.message}</p>
-        </div>
-      </div>
-    )
+    // 403 = invite-only and not on the list: retrying won't help, signing out might
+    const forbidden = (me.error as { status?: number }).status === 403
+    return <LoadingScreen error={me.error.message} onRetry={forbidden ? undefined : () => me.refetch()} onSignOut={signOut} />
   }
-  if (!workspace) return null
+  if (!workspace) return <LoadingScreen />
 
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[15rem_1fr]">

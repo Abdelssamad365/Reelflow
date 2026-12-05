@@ -7,6 +7,7 @@ from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
 from app.auth import get_workspace
+from app.ratelimit import per_user
 from app.database import get_db
 from app.models import Contact, Automation, Workspace
 from app.routers.simulator import TEST_SENDER_PREFIX
@@ -56,7 +57,7 @@ def _cell(value) -> str:
     return "'" + text if text[:1] in ("=", "+", "-", "@", "\t", "\r") else text
 
 
-@router.get("/export")
+@router.get("/export", dependencies=[Depends(per_user("contacts-export", 10))])
 def export_contacts(
     with_email: bool = Query(False),
     ws: Workspace = Depends(get_workspace),

@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import { Link } from 'react-router'
 import { authClient, authConfigured, notifyAuthChanged } from '@/services/auth'
 import { Button } from '@/components/ui/button'
 import { Input, Label } from '@/components/ui/input'
@@ -105,6 +106,10 @@ export function AuthScreen() {
               >
                 {mode === 'signin' ? 'Create an account' : 'Sign in'}
               </button>
+            </p>
+            <p className="text-center text-xs text-muted-foreground">
+              By continuing you agree to the <Link to="/terms" className="underline">terms</Link> and{' '}
+              <Link to="/privacy" className="underline">privacy policy</Link>.
             </p>
           </form>
         )}

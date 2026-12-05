@@ -125,9 +125,9 @@ function Editor() {
   const [showErrors, setShowErrors] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
 
-  // Initialise once the data it depends on has loaded
-  useEffect(() => {
-    if (draft) return
+  // Initialise once the data it depends on has loaded (during render: React re-renders right
+  // away with the new state, avoiding an extra effect pass)
+  if (!draft) {
     if (id && existing.data) {
       const d = fromAutomation(existing.data)
       setDraft(d)
@@ -143,7 +143,7 @@ function Editor() {
       setDraft(d)
       setSaved(template || source.data ? '' : JSON.stringify(d)) // a template or copy counts as unsaved
     }
-  }, [id, existing.data, source.data, account.data, draft, params])
+  }
 
   const dirty = !!draft && JSON.stringify(draft) !== saved
   const leaving = useRef(false) // set right before our own navigation after save/delete

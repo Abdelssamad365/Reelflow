@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.auth import get_workspace
+from app.ratelimit import per_user
 from app.database import get_db
 from app.models import Workspace
 from app.models.account import workspace_account
@@ -21,7 +22,8 @@ def _test_sender(sender_id: str | None) -> str:
     sender_id = sender_id or str(int(time.time() * 1000))
     return sender_id if sender_id.startswith(TEST_SENDER_PREFIX) else TEST_SENDER_PREFIX + sender_id
 
-router = APIRouter(prefix="/api/simulator", tags=["Local Simulator"])
+# Each test run writes rows: 30 a minute per user is plenty for a person, not for a script
+router = APIRouter(prefix="/api/simulator", tags=["Local Simulator"], dependencies=[Depends(per_user("simulator", 30))])
 
 
 @router.post("/comment")

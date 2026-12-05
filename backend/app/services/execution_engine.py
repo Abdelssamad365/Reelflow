@@ -21,7 +21,10 @@ GATE_PAYLOAD_PREFIX = "GATE:"
 DEFAULT_EMAIL_PROMPT = "What's your email? Reply here and I'll send the link right away."
 INVALID_EMAIL_REPLY = "That doesn't look like an email address. Try again, like name@example.com."
 DEFAULT_FOLLOW_UP = "Just checking you got this! Here's the link again."
-EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+# Finds an email inside a longer reply ("sure, it's maya@gmail.com")
+EMAIL_RE = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}")
+MAX_EMAIL_TRIES = 3
+GAVE_UP_REPLY = "No worries! Comment again anytime if you'd like the link."
 MESSAGE_WINDOW = timedelta(hours=24)  # Meta's standard messaging window after the person's last message
 
 
@@ -440,12 +443,20 @@ class ExecutionEngine:
             return None
 
         recipient = {"id": sender_id}
-        email = (text or "").strip().lower()
-        if not (EMAIL_RE.match(email) and len(email) <= 254):
+        match = EMAIL_RE.search(text or "")
+        email = match.group(0).lower() if match else ""
+        if not email or len(email) > 254:
+            # ponytail: failed tries are counted in actions_succeeded to avoid a schema change
+            tries = (execution.actions_succeeded or []).count("EMAIL_INVALID") + 1
+            execution.actions_succeeded = [*(execution.actions_succeeded or []), "EMAIL_INVALID"]
+            gave_up = tries >= MAX_EMAIL_TRIES
+            if gave_up:
+                execution.awaiting = None  # stop treating their messages as email answers
             await client.send_dm(instagram_user_id=account.instagram_user_id,
                                  access_token=token_vault.decrypt(account.encrypted_access_token),
-                                 recipient=recipient, text=INVALID_EMAIL_REPLY)
-            return {"status": "INVALID_EMAIL", "execution_id": execution.id}
+                                 recipient=recipient, text=GAVE_UP_REPLY if gave_up else INVALID_EMAIL_REPLY)
+            db.commit()
+            return {"status": "EMAIL_GAVE_UP" if gave_up else "INVALID_EMAIL", "execution_id": execution.id}
 
         contact.email, contact.email_captured_at = email, naive_utcnow()
         execution.actions_succeeded = [*(execution.actions_succeeded or []), "EMAIL_CAPTURED"]

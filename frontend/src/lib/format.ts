@@ -11,6 +11,12 @@ export function timeAgo(iso: string): string {
   return 'just now'
 }
 
+/** Whole days from now until an ISO time (backend times are UTC without an offset), never negative. */
+export function daysUntil(iso: string): number {
+  const then = new Date(/[zZ]|[+-]dd:dd$/.test(iso) ? iso : iso + 'Z').getTime()
+  return Math.max(0, Math.floor((then - Date.now()) / 86_400_000))
+}
+
 export const formatNumber = (n: number) => new Intl.NumberFormat().format(n)
 
 /** "1 comment", "3 comments" */

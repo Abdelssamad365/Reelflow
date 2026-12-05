@@ -8,9 +8,18 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>ReelFlow</title>
     <meta name="description" content="Send people a DM with your link when they comment a keyword on your Instagram Reels." />
+    <style>
+      html { background: #f3f5f8; }
+      @media (prefers-color-scheme: dark) { html { background: #12161e; } }
+      .rf-splash { min-height: 100dvh; display: grid; place-items: center; }
+      .rf-splash svg { animation: rf-pulse 1.4s ease-in-out infinite; }
+      @keyframes rf-pulse { 50% { opacity: .45; } }
+      @media (prefers-reduced-motion: reduce) { .rf-splash svg { animation: none; } }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <!-- Shown until the app's JavaScript arrives; React replaces it on start -->
+    <div id="root"><div class="rf-splash" role="status" aria-label="Loading ReelFlow"><svg viewBox="0 0 28 24" width="44" height="36" aria-hidden="true"><rect width="18" height="14" rx="7" fill="#2447d6"/><rect x="10" y="8" width="18" height="14" rx="7" fill="#f7d3e6"/></svg></div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

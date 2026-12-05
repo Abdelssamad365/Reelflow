@@ -128,3 +128,19 @@ def test_account_is_not_saved_when_meta_refuses_the_subscription(monkeypatch):
 
     monkeypatch.setattr(mc.settings, "MOCK_META_API", False)  # no auto-connected demo account
     assert client.get("/api/auth/status").status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_media_sync_follows_every_page(monkeypatch):
+    pages = {
+        None: {"data": [{"id": f"m{i}"} for i in range(100)], "paging": {"next": "https://graph.instagram.com/v21.0/1/media?after=p2"}},
+        "p2": {"data": [{"id": f"m{i}"} for i in range(100, 130)], "paging": {}},
+    }
+
+    def handler(request: httpx.Request):
+        return httpx.Response(200, json=pages[request.url.params.get("after")])
+
+    real = httpx.AsyncClient
+    monkeypatch.setattr(mc.httpx, "AsyncClient", lambda **kw: real(transport=httpx.MockTransport(handler), **kw))
+    items = await MetaApiClient(mock_mode=False).fetch_media("1", "IGtoken")
+    assert len(items) == 130 and items[-1]["id"] == "m129"

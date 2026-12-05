@@ -19,7 +19,12 @@ import uuid
 import jwt
 import pytest
 from app.config import settings
+from app.database import Base, engine
+import app.models  # noqa: F401  registers every table
 from app.services.meta_client import meta_client
+
+# Every test file gets the schema, whatever order (or subset) pytest runs them in.
+Base.metadata.create_all(bind=engine)
 
 
 def auth_headers(sub: str | None = None, email: str | None = None) -> dict:

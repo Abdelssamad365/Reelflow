@@ -10,6 +10,7 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 
 from app.auth import get_current_user, get_workspace
+from app.ratelimit import per_ip, per_user
 from app.config import settings, instagram_app_credentials
 from app.database import get_db
 from app.models import InstagramAccount, Workspace, User, Membership
@@ -63,7 +64,7 @@ async def get_account_status(ws: Workspace = Depends(get_workspace), db: Session
     return account
 
 
-@router.get("/oauth-url")
+@router.get("/oauth-url", dependencies=[Depends(per_user("oauth-url", 20))])
 def get_oauth_url(ws: Workspace = Depends(get_workspace), user: User = Depends(get_current_user)):
     """Instagram Business Login URL. `state` is signed and names the workspace to connect."""
     state = jwt.encode(
@@ -86,7 +87,7 @@ def get_oauth_url(ws: Workspace = Depends(get_workspace), user: User = Depends(g
     return {"configured": True, "oauth_url": f"https://www.instagram.com/oauth/authorize?{query}"}
 
 
-@router.get("/meta/callback")
+@router.get("/meta/callback", dependencies=[Depends(per_ip("oauth-callback", 30))])
 async def meta_oauth_callback(
     code: Optional[str] = Query(None),
     state: Optional[str] = Query(None),
@@ -124,7 +125,7 @@ async def meta_oauth_callback(
     return RedirectResponse(url=f"{frontend}/?connected=true")
 
 
-@router.post("/connect", response_model=InstagramAccountResponse)
+@router.post("/connect", response_model=InstagramAccountResponse, dependencies=[Depends(per_user("connect", 10))])
 async def connect_account(
     request: ConnectAccountRequest,
     ws: Workspace = Depends(get_workspace),

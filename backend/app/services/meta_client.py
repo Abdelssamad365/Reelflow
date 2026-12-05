@@ -16,6 +16,8 @@ PROFESSIONAL_TYPES = {"BUSINESS", "MEDIA_CREATOR", "CREATOR"}
 # Events each connected account must send us: comments trigger automations, messages carry
 # email answers / DM keywords / story mentions, postbacks carry button taps.
 WEBHOOK_FIELDS = "comments,messages,messaging_postbacks"
+# ponytail: cap on posts kept in sync; raise it (or sync incrementally) for very large accounts
+MAX_SYNCED_MEDIA = 1000
 
 
 def ensure_professional(account_type: Optional[str], username: Optional[str] = None) -> None:
@@ -285,17 +287,22 @@ class MetaApiClient:
                 }
             ]
 
+        # Instagram pages its results; follow `paging.next` so older Reels can be automated too.
+        items: List[Dict[str, Any]] = []
+        url: Optional[str] = f"{self.host_for(access_token)}/{instagram_user_id}/media"
+        params: Optional[Dict[str, Any]] = {
+            "access_token": access_token,
+            "fields": "id,caption,media_type,media_product_type,thumbnail_url,permalink,timestamp,comments_count",
+            "limit": 100,
+        }
         async with httpx.AsyncClient(timeout=20.0) as client:
-            resp = await client.get(
-                f"{self.host_for(access_token)}/{instagram_user_id}/media",
-                params={
-                    "access_token": access_token,
-                    "fields": "id,caption,media_type,media_product_type,thumbnail_url,permalink,timestamp,comments_count",
-                    "limit": 50
-                }
-            )
-            resp.raise_for_status()
-            return resp.json().get("data", [])
+            while url and len(items) < MAX_SYNCED_MEDIA:
+                resp = await client.get(url, params=params)
+                resp.raise_for_status()
+                body = resp.json()
+                items.extend(body.get("data", []))
+                url, params = (body.get("paging") or {}).get("next"), None  # `next` already carries the query
+        return items[:MAX_SYNCED_MEDIA]
 
     async def post_public_reply(self, comment_id: str, message: str, access_token: str) -> Dict[str, Any]:
         """
