@@ -21,6 +21,7 @@ const NAV = [
 
 const OAUTH_ERRORS: Record<string, string> = {
   cancelled: 'Instagram connection was cancelled.',
+  access_denied: 'Instagram connection was cancelled.',
   expired: 'That connection link expired. Try connecting again.',
   forbidden: "You don't have access to that workspace.",
   exchange_failed: "Instagram didn't accept the connection. Try connecting again.",

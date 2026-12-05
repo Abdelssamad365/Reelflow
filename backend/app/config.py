@@ -25,7 +25,12 @@ class Settings(BaseSettings):
     # in DMs; when empty, buttons point straight at the destination and clicks aren't counted.
     PUBLIC_BASE_URL: str = ""
 
-    # Instagram Business Login app (Meta dashboard > Instagram > API setup with Instagram login).
+    # Instagram API with Unified Login (default for new Meta apps): the Facebook Login for
+    # Business configuration ID from Use cases > Instagram > API setup with Unified login >
+    # Configure your app. Uses META_APP_ID / META_APP_SECRET. When set, it's used for Connect.
+    META_LOGIN_CONFIG_ID: str = ""
+
+    # Instagram Business Login app (older apps only) (Meta dashboard > Instagram > API setup with Instagram login).
     # Falls back to the Meta app credentials when not set separately.
     INSTAGRAM_APP_ID: str = ""
     INSTAGRAM_APP_SECRET: str = ""

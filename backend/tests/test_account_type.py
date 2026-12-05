@@ -96,10 +96,12 @@ async def test_webhook_subscription_hits_the_right_endpoint(monkeypatch):
     real = httpx.AsyncClient
     monkeypatch.setattr(mc.httpx, "AsyncClient", lambda **kw: real(transport=httpx.MockTransport(handler), **kw))
     client = MetaApiClient(mock_mode=False)
-    await client.subscribe_webhooks("178414", "IGtoken")   # Instagram login: the account itself
-    await client.subscribe_webhooks("178999", "EAApage")   # Facebook login: the Page behind the token
-    assert calls[0][:3] == ("POST", "graph.instagram.com", "/v21.0/178414/subscribed_apps")
-    assert calls[1][:3] == ("POST", "graph.facebook.com", "/v20.0/me/subscribed_apps")
+    await client.subscribe_webhooks("178414", "IGtoken")                 # Instagram login: the account itself
+    await client.subscribe_webhooks("178999", "EAApage")                 # Facebook login: the Page behind the token
+    await client.subscribe_webhooks("178555", "EAAsuat", login="unified")  # Unified login: the account, on graph.facebook.com
+    assert calls[0][:3] == ("POST", "graph.instagram.com", "/v27.0/178414/subscribed_apps")
+    assert calls[1][:3] == ("POST", "graph.facebook.com", "/v27.0/me/subscribed_apps")
+    assert calls[2][:3] == ("POST", "graph.facebook.com", "/v27.0/178555/subscribed_apps")
     assert all(c[3] == "comments,messages,messaging_postbacks" for c in calls)
 
 
@@ -144,3 +146,58 @@ async def test_media_sync_follows_every_page(monkeypatch):
     monkeypatch.setattr(mc.httpx, "AsyncClient", lambda **kw: real(transport=httpx.MockTransport(handler), **kw))
     items = await MetaApiClient(mock_mode=False).fetch_media("1", "IGtoken")
     assert len(items) == 130 and items[-1]["id"] == "m129"
+
+
+@pytest.mark.asyncio
+async def test_unified_login_exchange_uses_meta_app_and_shared_account(monkeypatch):
+    seen = []
+
+    def handler(request: httpx.Request):
+        seen.append((request.url.path, dict(request.url.params)))
+        if request.url.path.endswith("/oauth/access_token"):
+            return httpx.Response(200, json={"access_token": "EAAsuat", "token_type": "bearer"})  # no expiry
+        if request.url.path.endswith("/me/assigned_instagram_accounts"):
+            return httpx.Response(200, json={"data": [{"id": "17841", "username": "shop"}]})
+        return httpx.Response(404)
+
+    real = httpx.AsyncClient
+    monkeypatch.setattr(mc.httpx, "AsyncClient", lambda **kw: real(transport=httpx.MockTransport(handler), **kw))
+    monkeypatch.setattr(mc.settings, "META_APP_ID", "1792")
+    monkeypatch.setattr(mc.settings, "META_APP_SECRET", "s3cret")
+    data = await MetaApiClient(mock_mode=False).exchange_unified_code("CODE")
+
+    assert seen[0][0] == "/v27.0/oauth/access_token" and seen[0][1]["client_id"] == "1792" and seen[0][1]["code"] == "CODE"
+    assert (data["instagram_user_id"], data["username"], data["login"], data["expires_in"]) == ("17841", "shop", "unified", None)
+
+
+@pytest.mark.asyncio
+async def test_unified_login_with_no_shared_instagram_account_is_explained(monkeypatch):
+    def handler(request: httpx.Request):
+        if request.url.path.endswith("/oauth/access_token"):
+            return httpx.Response(200, json={"access_token": "EAAsuat"})
+        return httpx.Response(200, json={"data": []})
+
+    real = httpx.AsyncClient
+    monkeypatch.setattr(mc.httpx, "AsyncClient", lambda **kw: real(transport=httpx.MockTransport(handler), **kw))
+    with pytest.raises(NotProfessionalAccount, match="No Instagram professional account was shared"):
+        await MetaApiClient(mock_mode=False).exchange_unified_code("CODE")
+
+
+def test_connect_uses_unified_login_when_configured(monkeypatch):
+    monkeypatch.setattr(mc.settings, "MOCK_META_API", False)
+    monkeypatch.setattr(mc.settings, "META_APP_ID", "1792149885234813")
+    monkeypatch.setattr(mc.settings, "META_LOGIN_CONFIG_ID", "999")
+    client = TestClient(fastapi_app, headers=auth_headers())
+    url = urlsplit(client.get("/api/auth/oauth-url").json()["oauth_url"])
+    q = {k: v[0] for k, v in parse_qs(url.query).items()}
+    assert url.netloc == "www.facebook.com" and url.path == "/v27.0/dialog/oauth"
+    assert q["client_id"] == "1792149885234813" and q["config_id"] == "999" and q["response_type"] == "code" and q["state"]
+
+
+def test_unified_connect_saves_a_non_expiring_token(monkeypatch):
+    monkeypatch.setattr(mc.settings, "META_LOGIN_CONFIG_ID", "999")
+    client = TestClient(fastapi_app, headers=auth_headers(), follow_redirects=False)
+    callback = urlsplit(client.get("/api/auth/oauth-url").json()["oauth_url"])  # mock mode: straight to the callback
+    res = client.get(callback.path, params={k: v[0] for k, v in parse_qs(callback.query).items()})
+    assert res.headers["location"].endswith("/?connected=true")
+    assert client.get("/api/auth/status").json()["token_expires_at"] is None

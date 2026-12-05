@@ -8,6 +8,10 @@ class NotProfessionalAccount(ValueError):
     """The account isn't an Instagram Business/Creator account; the message is shown to the user."""
 
 
+# One Graph API version for both hosts; Meta retires versions about two years after release.
+GRAPH_API_VERSION = "v27.0"
+
+
 class WebhookSubscriptionError(ValueError):
     """Meta refused to send an account's events to us; the message is shown to the user."""
 
@@ -39,8 +43,8 @@ class MetaApiClient:
     - Mock / Simulator mode for zero-cost offline development & testing
     """
 
-    GRAPH_URL = "https://graph.facebook.com/v20.0"
-    IG_GRAPH_URL = "https://graph.instagram.com/v21.0"
+    GRAPH_URL = f"https://graph.facebook.com/{GRAPH_API_VERSION}"
+    IG_GRAPH_URL = f"https://graph.instagram.com/{GRAPH_API_VERSION}"
 
     @classmethod
     def host_for(cls, access_token: str) -> str:
@@ -148,6 +152,47 @@ class MetaApiClient:
             pass
         return 3600
 
+    async def exchange_unified_code(self, code: str) -> Dict[str, Any]:
+        """
+        Instagram API with Unified Login: the client logged in with Instagram or Facebook through
+        a Facebook Login for Business configuration. Exchange the code (Meta app ID + secret) for a
+        Business Integration System User token, then find the Instagram account they shared.
+        """
+        if self.mock_mode:
+            return {**(await self.exchange_instagram_code(code)), "login": "unified", "expires_in": None}
+
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            token_resp = await client.get(f"{self.GRAPH_URL}/oauth/access_token", params={
+                "client_id": settings.META_APP_ID, "client_secret": settings.META_APP_SECRET,
+                "redirect_uri": settings.META_REDIRECT_URI, "code": code,
+            })
+            token_resp.raise_for_status()
+            token_data = token_resp.json()
+            token = token_data["access_token"]
+
+            # With this token /me is the system user; the shared accounts are listed here
+            accounts_resp = await client.get(f"{self.GRAPH_URL}/me/assigned_instagram_accounts", params={
+                "access_token": token, "fields": "id,username,name,profile_picture_url"})
+            accounts_resp.raise_for_status()
+            accounts = accounts_resp.json().get("data", [])
+
+        if not accounts:
+            raise NotProfessionalAccount(
+                "No Instagram professional account was shared with ReelFlow. Connect again and select "
+                "your Instagram account when asked which assets to share."
+            )
+        # ponytail: one Instagram account per workspace; if several were shared, the first is used
+        ig = accounts[0]
+        return {
+            "access_token": token,
+            "expires_in": token_data.get("expires_in"),  # absent = the token doesn't expire
+            "instagram_user_id": str(ig["id"]),
+            "username": ig.get("username", "instagram_user"),
+            "name": ig.get("name") or ig.get("username"),
+            "profile_picture_url": ig.get("profile_picture_url"),
+            "login": "unified",
+        }
+
     async def exchange_instagram_code(self, code: str) -> Dict[str, Any]:
         """
         Business Login for Instagram: code -> short-lived token -> 60-day token -> account profile.
@@ -205,15 +250,18 @@ class MetaApiClient:
             "profile_picture_url": me.get("profile_picture_url"),
         }
 
-    async def subscribe_webhooks(self, instagram_user_id: str, access_token: str) -> None:
+    async def subscribe_webhooks(self, instagram_user_id: str, access_token: str, login: Optional[str] = None) -> None:
         """
         Ask Meta to send this account's comments and DMs to our webhook. Required per account:
         the app-level webhook setup alone delivers nothing for accounts that haven't subscribed.
-        Instagram-login tokens subscribe the account itself; Facebook Page tokens subscribe the Page.
+        Unified Login and Instagram Login subscribe the Instagram account (on graph.facebook.com
+        and graph.instagram.com respectively); Facebook Page tokens subscribe the Page.
         """
         if self.mock_mode:
             return
-        if access_token.startswith("IG"):
+        if login == "unified":
+            url = f"{self.GRAPH_URL}/{instagram_user_id}/subscribed_apps"
+        elif access_token.startswith("IG"):
             url = f"{self.IG_GRAPH_URL}/{instagram_user_id}/subscribed_apps"
         else:
             url = f"{self.GRAPH_URL}/me/subscribed_apps"  # /me is the Page for a Page token
