@@ -1,4 +1,5 @@
-from datetime import datetime, timezone
+import logging
+from datetime import datetime, timezone, timedelta
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
@@ -11,10 +12,13 @@ from app.models.account import workspace_account
 from app.models.media import Media
 from app.models.automation import Automation
 from app.schemas.media import MediaResponse
-from app.services.meta_client import meta_client, describe_error
+from app.services.meta_client import meta_client, describe_error, cover_url
+from app.models.account import get_system_setting, set_system_setting
 from app.services.token_vault import token_vault
 
 router = APIRouter(prefix="/api/media", tags=["Reels & Media"])
+log = logging.getLogger("reelflow.media")
+MEDIA_RESYNC_AFTER = timedelta(hours=6)
 
 
 def _map_media_response(media: Media, db: Session) -> MediaResponse:
@@ -50,16 +54,23 @@ async def list_media(
     db: Session = Depends(get_db)
 ):
     """
-    Lists synced Reels and Posts. Automatically triggers initial sync if empty.
+    Lists synced Reels and posts, syncing from Instagram first when the list is missing or stale.
     """
     account = workspace_account(db, ws.id)
     if not account:
         return []
 
-    # If media table is empty, auto-sync
-    media_count = db.query(Media).filter(Media.instagram_account_id == account.id).count()
-    if media_count == 0:
-        await sync_media(ws, db)
+    # Sync on first visit, and again once the list is stale: new Reels appear on their own and
+    # cover images (Instagram links expire after a few days) stay fresh.
+    synced_at = get_system_setting(db, f"media_synced_at:{account.id}")
+    stale = not synced_at or datetime.now(timezone.utc) - datetime.fromisoformat(synced_at) > MEDIA_RESYNC_AFTER
+    if stale:
+        try:
+            await sync_media(ws, db)
+        except HTTPException as e:
+            if not db.query(Media.id).filter(Media.instagram_account_id == account.id).first():
+                raise
+            log.warning("background post sync failed for @%s: %s", account.username, e.detail)  # show what we have
 
     query = db.query(Media).filter(Media.instagram_account_id == account.id)
 
@@ -112,7 +123,7 @@ async def sync_media(ws: Workspace = Depends(get_workspace), db: Session = Depen
 
         if existing:
             existing.caption = item.get("caption", existing.caption)
-            existing.thumbnail_url = item.get("thumbnail_url", existing.thumbnail_url)
+            existing.thumbnail_url = cover_url(item) or existing.thumbnail_url  # Instagram's image links expire; refresh each sync
             existing.comments_count = item.get("comments_count", existing.comments_count)
             existing.permalink = item.get("permalink", existing.permalink)
             synced_items.append(existing)
@@ -124,7 +135,7 @@ async def sync_media(ws: Workspace = Depends(get_workspace), db: Session = Depen
                 media_type=item.get("media_type", "VIDEO"),
                 media_product_type=item.get("media_product_type", "REELS"),
                 caption=item.get("caption", ""),
-                thumbnail_url=item.get("thumbnail_url", ""),
+                thumbnail_url=cover_url(item),
                 permalink=item.get("permalink", ""),
                 comments_count=item.get("comments_count", 0),
                 published_at=pub_date
@@ -133,6 +144,7 @@ async def sync_media(ws: Workspace = Depends(get_workspace), db: Session = Depen
             synced_items.append(new_media)
 
     db.commit()
+    set_system_setting(db, f"media_synced_at:{account.id}", datetime.now(timezone.utc).isoformat())
     for m in synced_items:
         db.refresh(m)
 

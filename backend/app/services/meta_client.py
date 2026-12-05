@@ -24,6 +24,19 @@ def describe_error(e: BaseException) -> str:
     return str(e)
 
 
+def cover_url(item: Dict[str, Any]) -> str:
+    """The image to show for a post: video thumbnail, the photo itself, or a carousel's first slide."""
+    if item.get("thumbnail_url"):
+        return item["thumbnail_url"]
+    if item.get("media_type") != "VIDEO" and item.get("media_url"):
+        return item["media_url"]
+    for child in (item.get("children") or {}).get("data", []):
+        url = child.get("thumbnail_url") or (child.get("media_url") if child.get("media_type") != "VIDEO" else None)
+        if url:
+            return url
+    return ""
+
+
 # One Graph API version for both hosts; Meta retires versions about two years after release.
 GRAPH_API_VERSION = "v27.0"
 
@@ -356,7 +369,10 @@ class MetaApiClient:
         url: Optional[str] = f"{self.host_for(access_token)}/{instagram_user_id}/media"
         params: Optional[Dict[str, Any]] = {
             "access_token": access_token,
-            "fields": "id,caption,media_type,media_product_type,thumbnail_url,permalink,timestamp,comments_count",
+            # thumbnail_url only exists for videos/Reels; photos use media_url; carousels have
+            # their images on the children (see cover_url)
+            "fields": "id,caption,media_type,media_product_type,media_url,thumbnail_url,permalink,timestamp,"
+                      "comments_count,children{media_type,media_url,thumbnail_url}",
             "limit": 100,
         }
         async with httpx.AsyncClient(timeout=20.0) as client:

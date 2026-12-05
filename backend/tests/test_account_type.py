@@ -212,3 +212,40 @@ def test_unified_connect_saves_a_non_expiring_token(monkeypatch):
     res = client.get(callback.path, params={k: v[0] for k, v in parse_qs(callback.query).items()})
     assert res.headers["location"].endswith("/?connected=true")
     assert client.get("/api/auth/status").json()["token_expires_at"] is None
+
+
+def test_cover_url_for_every_post_type():
+    assert mc.cover_url({"media_type": "VIDEO", "thumbnail_url": "t.jpg", "media_url": "v.mp4"}) == "t.jpg"
+    assert mc.cover_url({"media_type": "IMAGE", "media_url": "p.jpg"}) == "p.jpg"
+    assert mc.cover_url({"media_type": "VIDEO", "media_url": "v.mp4"}) == ""  # never use a video file as an image
+    assert mc.cover_url({"media_type": "CAROUSEL_ALBUM", "children": {"data": [
+        {"media_type": "VIDEO", "media_url": "c.mp4"}, {"media_type": "IMAGE", "media_url": "c2.jpg"}]}}) == "c2.jpg"
+    assert mc.cover_url({"media_type": "CAROUSEL_ALBUM", "media_url": "first.jpg"}) == "first.jpg"
+
+
+def test_post_list_resyncs_when_stale(monkeypatch):
+    from datetime import datetime, timedelta, timezone
+    from app.database import SessionLocal
+    from app.models.account import set_system_setting
+
+    client = TestClient(fastapi_app, headers=auth_headers())
+    account = client.get("/api/auth/status").json()
+    assert len(client.get("/api/media").json()) == 4  # first visit syncs
+
+    calls = []
+    real_fetch = mc.meta_client.fetch_media
+
+    async def counting_fetch(*args, **kwargs):
+        calls.append(1)
+        return await real_fetch(*args, **kwargs)
+
+    monkeypatch.setattr(mc.meta_client, "fetch_media", counting_fetch)
+    client.get("/api/media")
+    assert calls == []  # fresh: no Instagram call
+
+    db = SessionLocal()
+    old = (datetime.now(timezone.utc) - timedelta(hours=7)).isoformat()
+    set_system_setting(db, f"media_synced_at:{account['id']}", old)
+    db.close()
+    client.get("/api/media")
+    assert calls == [1]  # stale: synced again
