@@ -21,6 +21,8 @@ class InstagramAccountResponse(InstagramAccountBase):
     token_expires_at: Optional[datetime] = None
     created_at: datetime
     updated_at: datetime
+    # Set right after connecting if Meta refused to send this account's events to us
+    webhook_warning: Optional[str] = None
 
     model_config = ConfigDict(from_attributes=True)
 

@@ -65,8 +65,11 @@ export function AppShell() {
     const params = new URLSearchParams(window.location.search)
     const error = params.get('oauth_error')
     if (params.get('connected')) toast.success('Instagram connected.')
+    if (params.get('warning') === 'webhooks') {
+      toast.warning("Instagram isn't sending this account's comments and messages to ReelFlow yet, so automations won't run. Meta usually allows this only after App Review.", { duration: 15000 })
+    }
     if (error) toast.error(OAUTH_ERRORS[error] || error)
-    if (params.has('connected') || error) window.history.replaceState({}, '', window.location.pathname)
+    if (params.has('connected') || params.has('warning') || error) window.history.replaceState({}, '', window.location.pathname)
   }, [])
 
   if (userId === undefined) return <LoadingScreen />

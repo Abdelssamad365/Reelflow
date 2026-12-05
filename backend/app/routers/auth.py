@@ -1,4 +1,5 @@
 """Instagram account connection for the current workspace."""
+import logging
 from datetime import datetime, timezone, timedelta
 from typing import Optional
 from urllib.parse import urlencode
@@ -16,24 +17,26 @@ from app.database import get_db
 from app.models import InstagramAccount, Workspace, User, Membership
 from app.models.account import workspace_account
 from app.schemas.account import InstagramAccountResponse, ConnectAccountRequest
-from app.services.meta_client import meta_client, NotProfessionalAccount, WebhookSubscriptionError, GRAPH_API_VERSION
+from app.services.meta_client import meta_client, NotProfessionalAccount, WebhookSubscriptionError, GRAPH_API_VERSION, describe_error
 from app.services.token_vault import token_vault
 
 router = APIRouter(prefix="/api/auth", tags=["Instagram Account"])
+log = logging.getLogger("reelflow.connect")
 
 OAUTH_SCOPES = "instagram_business_basic,instagram_business_manage_comments,instagram_business_manage_messages"
 
 
 async def _save_account(db: Session, ws: Workspace, data: dict) -> InstagramAccount:
     """
-    Create or refresh the workspace's account. An Instagram account belongs to one workspace.
-    Subscribes the account to our webhooks first, so a saved account always receives its events.
+    Create or refresh the workspace's account, then subscribe it to our webhooks.
+    An Instagram account belongs to one workspace. If Meta refuses the subscription (common
+    before App Review grants Advanced Access), the account is still saved and
+    `account.webhook_warning` says why, so the user stays connected and is told.
     """
     ig_user_id = str(data["instagram_user_id"])
     account = db.query(InstagramAccount).filter(InstagramAccount.instagram_user_id == ig_user_id).first()
     if account and account.workspace_id != ws.id:
         raise HTTPException(status_code=409, detail="This Instagram account is already connected to another workspace")
-    await meta_client.subscribe_webhooks(ig_user_id, data["access_token"], data.get("login"))
 
     if not account:
         # One account per workspace for now: connecting a new one replaces the old.
@@ -51,6 +54,13 @@ async def _save_account(db: Session, ws: Workspace, data: dict) -> InstagramAcco
     account.permissions = OAUTH_SCOPES
     db.commit()
     db.refresh(account)
+
+    account.webhook_warning = None  # not stored; returned to the caller of this request
+    try:
+        await meta_client.subscribe_webhooks(ig_user_id, data["access_token"], data.get("login"))
+    except (WebhookSubscriptionError, httpx.HTTPError) as e:
+        account.webhook_warning = describe_error(e)
+        log.warning("webhook subscription failed for @%s: %s", account.username, account.webhook_warning)
     return account
 
 
@@ -128,16 +138,19 @@ async def meta_oauth_callback(
     try:
         exchange = meta_client.exchange_unified_code if settings.META_LOGIN_CONFIG_ID else meta_client.exchange_instagram_code
         data = await exchange(code.removesuffix("#_"))
-        await _save_account(db, is_member.workspace, data)
-    except NotProfessionalAccount:
+        account = await _save_account(db, is_member.workspace, data)
+    except NotProfessionalAccount as e:
+        log.info("Instagram connect refused: %s", e)
         return RedirectResponse(url=f"{frontend}/?oauth_error=personal_account")
-    except WebhookSubscriptionError:
-        return RedirectResponse(url=f"{frontend}/?oauth_error=subscribe_failed")
     except HTTPException as e:
+        log.info("Instagram connect refused: %s", e.detail)
         return RedirectResponse(url=f"{frontend}/?{urlencode({'oauth_error': e.detail})}")
-    except Exception:
+    except Exception as e:
+        log.warning("Instagram connect failed: %s", describe_error(e))  # never the raw error: URLs carry secrets
         return RedirectResponse(url=f"{frontend}/?oauth_error=exchange_failed")
 
+    if account.webhook_warning:
+        return RedirectResponse(url=f"{frontend}/?connected=true&warning=webhooks")
     return RedirectResponse(url=f"{frontend}/?connected=true")
 
 
@@ -162,10 +175,7 @@ async def connect_account(
         raise HTTPException(status_code=502, detail="Couldn't reach Instagram. Try again in a moment.")
     if settings.MOCK_META_API:
         data["instagram_user_id"] = f"mock_{ws.id}"
-    try:
-        return await _save_account(db, ws, data)
-    except WebhookSubscriptionError as e:
-        raise HTTPException(status_code=502, detail=str(e))
+    return await _save_account(db, ws, data)
 
 
 @router.post("/disconnect")

@@ -8,6 +8,22 @@ class NotProfessionalAccount(ValueError):
     """The account isn't an Instagram Business/Creator account; the message is shown to the user."""
 
 
+def describe_error(e: BaseException) -> str:
+    """
+    Error text that is safe to store, log and show. httpx's own message includes the request URL,
+    and ours carry access tokens and the app secret in the query string, so it's never used.
+    """
+    if isinstance(e, httpx.HTTPStatusError):
+        try:
+            message = (e.response.json().get("error") or {}).get("message")
+        except Exception:
+            message = None
+        return f"Instagram returned HTTP {e.response.status_code}" + (f": {message}" if message else "")
+    if isinstance(e, httpx.HTTPError):
+        return f"Couldn't reach Instagram ({type(e).__name__})"
+    return str(e)
+
+
 # One Graph API version for both hosts; Meta retires versions about two years after release.
 GRAPH_API_VERSION = "v27.0"
 

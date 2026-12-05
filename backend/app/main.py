@@ -1,4 +1,5 @@
 import asyncio
+import logging
 from contextlib import asynccontextmanager
 from typing import Optional
 from fastapi import FastAPI, Depends, HTTPException
@@ -16,6 +17,9 @@ from app.services.execution_engine import destination_url
 from app.ratelimit import per_ip
 
 from app.routers import auth, media, automations, webhooks, simulator, analytics, workspaces, contacts
+
+# App loggers (reelflow.*) at INFO on stderr, which Render shows in Logs
+logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
 
 
 @asynccontextmanager

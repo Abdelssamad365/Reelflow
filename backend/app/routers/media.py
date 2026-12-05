@@ -11,7 +11,7 @@ from app.models.account import workspace_account
 from app.models.media import Media
 from app.models.automation import Automation
 from app.schemas.media import MediaResponse
-from app.services.meta_client import meta_client
+from app.services.meta_client import meta_client, describe_error
 from app.services.token_vault import token_vault
 
 router = APIRouter(prefix="/api/media", tags=["Reels & Media"])
@@ -96,7 +96,7 @@ async def sync_media(ws: Workspace = Depends(get_workspace), db: Session = Depen
             access_token=token
         )
     except Exception as e:
-        raise HTTPException(status_code=400, detail=f"Failed to fetch media from Meta: {str(e)}")
+        raise HTTPException(status_code=400, detail=f"Couldn't load your posts from Instagram. {describe_error(e)}")
 
     synced_items = []
     for item in raw_items:

@@ -114,7 +114,8 @@ async def test_webhook_subscription_refusal_is_reported(monkeypatch):
         await MetaApiClient(mock_mode=False).subscribe_webhooks("178414", "IGtoken")
 
 
-def test_account_is_not_saved_when_meta_refuses_the_subscription(monkeypatch):
+def test_account_is_saved_with_a_warning_when_meta_refuses_the_subscription(monkeypatch):
+    # Meta often refuses before App Review; the user should still be connected, and told why
     async def refuse(*args, **kwargs):
         raise mc.WebhookSubscriptionError("Instagram didn't allow ReelFlow to receive ... (Missing permission)")
 
@@ -122,14 +123,24 @@ def test_account_is_not_saved_when_meta_refuses_the_subscription(monkeypatch):
     client = TestClient(fastapi_app, headers=auth_headers(), follow_redirects=False)
 
     res = client.post("/api/auth/connect", json={"access_token": "IGtoken"})
-    assert res.status_code == 502 and "Missing permission" in res.json()["detail"]
+    assert res.status_code == 200 and "Missing permission" in res.json()["webhook_warning"]
 
-    callback = urlsplit(client.get("/api/auth/oauth-url").json()["oauth_url"])
-    res = client.get(callback.path, params={k: v[0] for k, v in parse_qs(callback.query).items()})
-    assert res.headers["location"].endswith("oauth_error=subscribe_failed")
+    other = TestClient(fastapi_app, headers=auth_headers(), follow_redirects=False)
+    callback = urlsplit(other.get("/api/auth/oauth-url").json()["oauth_url"])
+    res = other.get(callback.path, params={k: v[0] for k, v in parse_qs(callback.query).items()})
+    assert res.headers["location"].endswith("/?connected=true&warning=webhooks")
 
     monkeypatch.setattr(mc.settings, "MOCK_META_API", False)  # no auto-connected demo account
-    assert client.get("/api/auth/status").status_code == 404
+    assert other.get("/api/auth/status").status_code == 200
+
+
+def test_errors_never_contain_request_urls():
+    import httpx as _httpx
+    req = _httpx.Request("GET", "https://graph.facebook.com/v27.0/oauth/access_token?client_secret=SECRET&access_token=TOKEN")
+    err = _httpx.HTTPStatusError(f"Client error for url {req.url}", request=req,
+                                 response=_httpx.Response(400, json={"error": {"message": "Invalid code"}}, request=req))
+    text = mc.describe_error(err)
+    assert text == "Instagram returned HTTP 400: Invalid code" and "SECRET" not in text and "TOKEN" not in text
 
 
 @pytest.mark.asyncio

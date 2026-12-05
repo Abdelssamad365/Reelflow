@@ -15,7 +15,7 @@ from app.config import settings
 from app.database import SessionLocal
 from app.models import Job, InstagramAccount, AutomationExecution, CommentEvent
 from app.services.execution_engine import execution_engine
-from app.services.meta_client import meta_client
+from app.services.meta_client import meta_client, describe_error
 from app.services.token_vault import token_vault
 from app.utils.security import is_public_https_url
 
@@ -108,12 +108,12 @@ async def run_once(limit: int = 50) -> int:
                 await _process(db, job)
             except Exception as e:
                 db.rollback()
-                job.last_error = str(e)[:2000]
+                job.last_error = describe_error(e)[:2000]
                 if job.attempts >= MAX_ATTEMPTS:
                     job.status = "FAILED"
                 else:
                     job.run_at = now() + timedelta(seconds=30 * 2 ** job.attempts)
-                log.exception("job %s failed (attempt %s)", job.id, job.attempts)
+                log.warning("job %s failed (attempt %s): %s", job.id, job.attempts, describe_error(e))
             db.commit()
     finally:
         db.close()
@@ -136,8 +136,8 @@ async def refresh_expiring_tokens() -> None:
                 data = await meta_client.refresh_instagram_token(token)
                 account.encrypted_access_token = token_vault.encrypt(data["access_token"])
                 account.token_expires_at = now() + timedelta(seconds=data.get("expires_in", 5184000))
-            except Exception:
-                log.exception("token refresh failed for account %s", account.id)
+            except Exception as e:
+                log.warning("token refresh failed for account %s: %s", account.id, describe_error(e))
                 if account.token_expires_at and account.token_expires_at <= now():
                     account.connection_status = "EXPIRED"
             db.commit()

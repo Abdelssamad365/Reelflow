@@ -35,6 +35,7 @@ export function SettingsPage() {
       onSuccess: (a) => {
         setToken('')
         toast.success(`Connected as @${a.username}.`)
+        if (a.webhook_warning) toast.warning(`Instagram isn't sending this account's comments and messages yet: ${a.webhook_warning}`, { duration: 15000 })
       },
       onError: (err) => toast.error(err.message),
     })

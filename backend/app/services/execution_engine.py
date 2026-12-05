@@ -12,7 +12,7 @@ from app.models.account import InstagramAccount
 from app.models.automation import Automation, Resource
 from app.models.execution import CommentEvent, AutomationExecution, Contact, LinkClick
 from app.models.workspace import Workspace, Job
-from app.services.meta_client import meta_client, MetaApiClient
+from app.services.meta_client import meta_client, MetaApiClient, describe_error
 from app.services.token_vault import token_vault
 from app.services.rule_evaluator import rule_evaluator
 from app.services.follower_policy import follower_policy_handler
@@ -185,9 +185,9 @@ class ExecutionEngine:
                 return {"status": "ASKED_EMAIL", "execution_id": execution.id}
             await self._deliver_links(db, account, execution, recipient, client)
         except Exception as e:
-            execution.error_summary = " | ".join(filter(None, [execution.error_summary, f"Link delivery failed: {e}"]))
+            execution.error_summary = " | ".join(filter(None, [execution.error_summary, f"Link delivery failed: {describe_error(e)}"]))
             db.commit()
-            return {"status": "FAILED", "execution_id": execution.id, "error": str(e)}
+            return {"status": "FAILED", "execution_id": execution.id, "error": describe_error(e)}
         db.commit()
         return {"status": "DELIVERED", "execution_id": execution.id}
 
@@ -323,7 +323,7 @@ class ExecutionEngine:
                 execution.public_reply_id = str(res.get("id", ""))
                 succeeded.append("PUBLIC_REPLY")
             except Exception as e:
-                errors.append(f"Public reply failed: {str(e)}")
+                errors.append(f"Public reply failed: {describe_error(e)}")
 
         # Opening DM: a private reply to a comment (Meta allows one per comment), or a normal
         # DM inside the window the person just opened by messaging us.
@@ -336,7 +336,7 @@ class ExecutionEngine:
                 if execution.resource_delivered:
                     succeeded.append("RESOURCE_DELIVERY")
             except Exception as e:
-                errors.append(f"Private DM failed: {str(e)}")
+                errors.append(f"Private DM failed: {describe_error(e)}")
 
         execution.actions_attempted = attempted
         execution.actions_succeeded = succeeded

@@ -6,6 +6,7 @@ export interface InstagramAccount {
   profile_picture_url?: string;
   connection_status: 'CONNECTED' | 'EXPIRED' | 'DISCONNECTED';
   token_expires_at?: string;
+  webhook_warning?: string | null;
   created_at: string;
   updated_at: string;
 }
